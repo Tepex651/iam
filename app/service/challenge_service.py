@@ -62,28 +62,27 @@ class ChallengeService:
             raise ChallengeNotFoundOrConsumed()
 
     async def get_challenge(self, challenge_token: str) -> Challenge:
+        self.logger.debug("Resolving challenge token")
+
         selector, validator = self.token_codec.split(challenge_token)
-
-        self.logger.debug("Searching token by selector", selector=selector)
-
-        token = await self.repository.get_by_selector(selector=selector)
-        expected_hash = token.validator_hash if token is not None else None
+        challenge = await self.repository.get_by_selector(selector)
+        expected_hash = challenge.validator_hash if challenge is not None else None
         validator_ok = self.token_codec.verify_validator(validator, expected_hash)
 
-        if not token:
+        if not challenge:
             self.logger.warning("Challenge not found")
             raise ChallengeNotFound()
 
-        if token.consumed_at is not None:
+        if not validator_ok:
+            self.logger.warning("Invalid challenge token")
+            raise InvalidChallengeToken()
+
+        if challenge.consumed_at is not None:
             self.logger.warning("Challenge already consumed")
             raise ChallengeAlreadyConsumed()
 
-        if token.expires_at < datetime.now(UTC):
+        if challenge.expires_at < datetime.now(UTC):
             self.logger.warning("Challenge expired")
             raise ChallengeExpired()
 
-        if not validator_ok:
-            self.logger.warning("Invalid token format")
-            raise InvalidChallengeToken()
-
-        return token
+        return challenge
