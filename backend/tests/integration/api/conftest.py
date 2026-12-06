@@ -143,7 +143,8 @@ async def api_app(test_settings, request):
         engine = db.engine
         assert engine is not None
         try:
-            yield app
+            async with app.router.lifespan_context(app):
+                yield app
         finally:
             app.dependency_overrides.clear()
             await engine.dispose()

@@ -1,5 +1,4 @@
 from datetime import UTC, datetime, timedelta
-from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -9,7 +8,6 @@ from app.containers.enums import ChallengeType
 from app.repository.challenge import ChallengeRepository
 from app.settings import Settings, TokenSettings
 from tests.settings import load_test_settings
-from tests.unit.conftest import TEST_BCRYPT_COST
 
 
 @pytest.mark.parametrize(
@@ -28,7 +26,6 @@ async def test_challenge_uses_ttl_for_its_purpose(monkeypatch, mocker, challenge
     monkeypatch.setenv("MFA_CHALLENGE_TTL", "PT90S")
     settings = mocker.Mock(
         spec=Settings,
-        app=SimpleNamespace(bcrypt_cost=TEST_BCRYPT_COST),
         token=load_test_settings(TokenSettings, secret_key="test-only-secret-key-for-challenge-ttl"),
     )
     repository_insert = mocker.patch.object(ChallengeRepository, "insert")
