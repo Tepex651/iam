@@ -13,6 +13,6 @@ def hasher():
     return hasher
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def codec():
     return StatefulTokenCodec()

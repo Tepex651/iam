@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -13,6 +14,9 @@ from app.logger import logger
 from app.repository.token import TokenRepository
 from app.security.stateful_token import StatefulTokenCodec
 
+_MAX_ACCESS_TOKEN_LENGTH = 4096
+_jwt_segment_pattern = re.compile(r"[A-Za-z0-9_-]+")
+
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
@@ -26,7 +30,6 @@ class TokenService:
         refresh_token_ttl: timedelta,
         access_token_ttl: timedelta,
         token_repository: TokenRepository,
-        token_codec: StatefulTokenCodec,
     ) -> None:
         self.secret_key = secret_key
 
@@ -35,7 +38,7 @@ class TokenService:
 
         self.jwt_algorithm = jwt_algorithm
         self.token_repository = token_repository
-        self.token_codec = token_codec
+        self.token_codec = StatefulTokenCodec()
 
         self.logger = structlog.get_logger()
 
@@ -69,12 +72,11 @@ class TokenService:
         *,
         raw_token: str,
     ) -> Token:
-        extra = {"selector": raw_token.split(".", 1)[0]}
-
         selector, validator = self.token_codec.split(raw_token)
         token = await self.token_repository.get_by_selector(selector)
         expected_hash = token.validator_hash if token is not None else None
         validator_ok = self.token_codec.verify_validator(validator, expected_hash)
+        extra = {"selector": raw_token.split(".", 1)[0]}
 
         if not token:
             self.logger.warning("Token not found", **extra)
@@ -140,6 +142,14 @@ class TokenService:
         Verify and decode access token.
         Raises if invalid / expired.
         """
+        if len(token) > _MAX_ACCESS_TOKEN_LENGTH:
+            raise TokenValidatorMismatch()
+
+        segments = token.split(".")
+        if len(segments) != 3 or any(
+            not _jwt_segment_pattern.fullmatch(segment) or len(segment) % 4 == 1 for segment in segments
+        ):
+            raise TokenValidatorMismatch()
 
         try:
             return jwt.decode(
@@ -150,10 +160,10 @@ class TokenService:
                 issuer="iam",
             )
         except jwt.ExpiredSignatureError as exc:
-            self.logger.warning("Token expired", token=token)
+            self.logger.warning("Access token expired")
             raise TokenExpired() from exc
         except jwt.InvalidTokenError as exc:
-            self.logger.warning("Token validation missmatch", token=token)
+            self.logger.warning("Access token validation failed")
             raise TokenValidatorMismatch() from exc
 
     # ---------- REFRESH TOKEN ----------

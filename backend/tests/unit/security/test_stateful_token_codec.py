@@ -1,8 +1,5 @@
 import secrets
 
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
-
 import pytest
 
 from app.exceptions.token import TokenFormatInvalid
@@ -12,14 +9,14 @@ def test_generate_selector_length(codec):
     selector = codec.generate_selector()
 
     assert isinstance(selector, str)
-    assert 21 <= len(selector) <= 24
+    assert len(selector) == 22
 
 
 def test_generate_validator_length(codec):
     validator = codec.generate_validator()
 
     assert isinstance(validator, str)
-    assert 42 <= len(validator) <= 44
+    assert len(validator) == 43
 
 
 def test_round_trip_encode_and_split(codec):
@@ -34,11 +31,6 @@ def test_round_trip_encode_and_split(codec):
     assert split_selector == selector
     assert split_validator == validator
 
-
-@pytest.mark.parametrize("invalid_token", ["", "no-dot", "too.many.dots"])
-def test_split_invalid_format_raises_exception(codec, invalid_token):
-    with pytest.raises(TokenFormatInvalid):
-        codec.split(invalid_token)
 
 def test_hash_validator_returns_binary_sha256(codec):
     expected = bytes.fromhex("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
@@ -60,3 +52,22 @@ def test_verify_missing_hash_compares_against_dummy_but_rejects(codec, mocker):
     assert codec.verify_validator(validator, None) is False
     compare.assert_called_once_with(codec.hash_validator(validator), bytes(32))
 
+
+@pytest.mark.parametrize(
+    "raw_token",
+    [
+        "",
+        "no-dot",
+        "too.many.dots",
+        ".",
+        ".validator",
+        "selector.",
+        f"{'a' * 21}.{'b' * 44}",
+        f"{'a' * 22}.{'b' * 4096}",
+        f"{'a' * 21}+.{'b' * 43}",
+        f"{'a' * 22}.{'b' * 42}é",
+    ],
+)
+def test_split_invalid_format_raises_exception(codec, raw_token):
+    with pytest.raises(TokenFormatInvalid):
+        codec.split(raw_token)
