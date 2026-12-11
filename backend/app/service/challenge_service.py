@@ -53,7 +53,6 @@ class ChallengeService:
             "MFA challenge created",
             challenge_type=challenge_type,
             user_id=user_id,
-            selector=selector,
         )
 
         return f"{selector}.{validator}"
