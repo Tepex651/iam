@@ -93,7 +93,8 @@ def get_email_notification(settings: SettingsDep) -> EmailNotification:
             port=settings.smtp.port,
             username="",
             password=settings.smtp.token,
-        )
+        ),
+        public_base_url=settings.app.public_base_url,
     )
 
 
