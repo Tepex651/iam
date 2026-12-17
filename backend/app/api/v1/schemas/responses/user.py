@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import EmailStr
+from pydantic import AliasPath, EmailStr, Field
 
 from app.api.v1.schemas.base import BaseResponseSchema
 
@@ -19,8 +19,13 @@ class MeResponse(UserResponse):
     is_admin: bool
 
 
+class AdminUserResponse(UserResponse):
+    active: bool
+    role: str | None = Field(default=None, validation_alias=AliasPath("role", "name"))
+
+
 class UserListResponse(BaseResponseSchema):
-    data: list[UserResponse]
+    data: list[AdminUserResponse]
     count: int
 
 

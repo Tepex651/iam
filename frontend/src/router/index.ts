@@ -18,6 +18,8 @@ declare module 'vue-router' {
     }
 }
 
+const AdminUsersView = () => import('@/views/admin/AdminUsersView.vue')
+
 const routes: RouteRecordRaw[] = [
     { path: '/login', name: 'login', component: LoginView },
     {
@@ -33,6 +35,20 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/admin/IdentityProvidersView.vue'),
         meta: { requiresAuth: true, requiresAdmin: true },
         props: route => ({ sessionError: route.meta.sessionError }),
+    },
+    {
+        path: '/admin/users',
+        name: 'admin-users',
+        component: AdminUsersView,
+        meta: { requiresAuth: true, requiresAdmin: true },
+        props: route => ({ sessionError: route.meta.sessionError }),
+    },
+    {
+        path: '/admin/users/:userId',
+        name: 'admin-user-details',
+        component: AdminUsersView,
+        meta: { requiresAuth: true, requiresAdmin: true },
+        props: route => ({ userId: route.params.userId, sessionError: route.meta.sessionError }),
     },
     { path: '/register', component: RegisterView },
     { path: '/confirm-email', component: ConfirmEmailView },

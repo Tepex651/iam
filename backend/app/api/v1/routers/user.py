@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Security
 from app.api.dependencies.auth import admin_only
 from app.api.dependencies.service import get_user_service
 from app.api.v1.schemas.requests.user import ActivateUserRequest, UpdateUserRoleRequest, UserListQuery
-from app.api.v1.schemas.responses.user import UserListResponse, UserResponse
+from app.api.v1.schemas.responses.user import AdminUserResponse, UserListResponse, UserResponse
 from app.service.user_service import UserService
 
 router = APIRouter(prefix="/v1/users", tags=["user"], dependencies=[Security(admin_only)])
@@ -23,16 +23,16 @@ async def get_users(
         sort_by=query.sort_by,
         sort_order=query.sort_order,
     )
-    return UserListResponse(data=[UserResponse.model_validate(user) for user in users], count=count)
+    return UserListResponse(data=[AdminUserResponse.model_validate(user) for user in users], count=count)
 
 
-@router.get("/{user_id}", response_model=UserResponse)
+@router.get("/{user_id}", response_model=AdminUserResponse)
 async def get_user(
     user_id: UUID,
     user_service: Annotated[UserService, Depends(get_user_service)],
-) -> UserResponse:
+) -> AdminUserResponse:
     user = await user_service.get_user(user_id=user_id)
-    return UserResponse.model_validate(user)
+    return AdminUserResponse.model_validate(user)
 
 
 @router.patch("/{user_id}/role", response_model=UserResponse)

@@ -86,6 +86,7 @@
         <dd>{{ profile.email }}</dd>
       </dl>
       <nav v-if="profile.is_admin" class="profile-navigation" aria-label="Administration">
+        <RouterLink :to="{ name: 'admin-users' }">Users</RouterLink>
         <RouterLink :to="{ name: 'identity-providers' }">Identity providers</RouterLink>
       </nav>
       <form

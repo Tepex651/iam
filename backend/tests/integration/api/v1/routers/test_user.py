@@ -1,6 +1,6 @@
 """HTTP scenarios for app.api.v1.routers.user."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -84,16 +84,22 @@ async def test_administrative_access_matrix(
     assert (await api_client.get(f"/api/v1/users/{target.id}")).status_code == 403
 
 
-async def test_admin_can_read_another_user(api_client, account_factory, access_token_factory):
+async def test_admin_can_read_another_user(api_client, account_factory, access_token_factory, account_state):
     admin = await account_factory(role="admin")
-    target = await account_factory()
+    target = await account_factory(active=False)
+    last_login = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
+    await account_state(target, last_login_at=last_login)
     api_client.cookies.set("access_token", access_token_factory(admin, is_admin=True))
     response = await api_client.get(f"/api/v1/users/{target.id}")
     assert response.status_code == 200
-    assert response.json()["id"] == str(target.id)
-    assert response.json()["email"] == target.email
-    assert "hashed_password" not in response.json()
-    assert "secret" not in response.json()
+    user = response.json()
+    assert user["id"] == str(target.id)
+    assert user["email"] == target.email
+    assert user["active"] is False
+    assert user["role"] == "user"
+    assert datetime.fromisoformat(user["last_login_at"]) == last_login
+    assert "hashed_password" not in user
+    assert "secret" not in user
 
 
 async def test_admin_list_paginates_and_counts_users(api_client, account_factory, access_token_factory):
@@ -110,7 +116,12 @@ async def test_admin_list_paginates_and_counts_users(api_client, account_factory
     page = await api_client.get("/api/v1/users", params={"limit": 1, "offset": 1, "sort_by": "id"})
     assert page.status_code == 200
     assert page.json()["count"] == first.json()["count"]
-    assert page.json()["data"] == first.json()["data"][1:2]
+    [user] = page.json()["data"]
+    assert [user] == first.json()["data"][1:2]
+    detail = await api_client.get(f"/api/v1/users/{user['id']}")
+    assert detail.status_code == 200
+    assert {"active", "role", "last_login_at"} <= user.keys()
+    assert user == detail.json()
 
 
 @pytest.mark.parametrize("operation", ["role", "active"])
