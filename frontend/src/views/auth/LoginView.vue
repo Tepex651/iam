@@ -5,13 +5,19 @@
     import AuthLayout from '@/components/AuthLayout.vue'
     import AuthFeedback from '@/components/AuthFeedback.vue'
 
+    const PROVIDERS_TIMEOUT_MS = 10_000
+
     const router = useRouter()
     const route = useRoute()
     const identifier = ref('')
     const password = ref('')
     const providers = ref<LoginProvider[]>([])
     const providerId = ref('')
-    const providersRequest = new AbortController()
+    const providersStatus = ref<'loading' | 'ready' | 'error' | 'retrying'>('loading')
+    const providerSelect = ref<HTMLSelectElement | null>(null)
+    const retryButton = ref<HTMLButtonElement | null>(null)
+    const identifierInput = ref<HTMLInputElement | null>(null)
+    let providersRequest: AbortController | undefined
     const loginAttribute = computed(() => providers.value.find(item => item.id === providerId.value)?.login_attribute ?? 'mail')
     const loginLabels = { mail: 'Email', uid: 'Username', userPrincipalName: 'User principal name', sAMAccountName: 'Username' }
     const challengeToken = ref(route.redirectedFrom?.meta.refreshChallenge ?? null)
@@ -21,16 +27,46 @@
     const isLoading = ref(false)
     const errorMessage = ref('')
 
-    onMounted(async () => {
+    onMounted(() => {
         codeInput.value?.focus()
-        try {
-            const { data } = await getLoginProviders(providersRequest.signal)
-            providers.value = data
-        } catch {
-            // Local sign-in is available even when provider discovery fails.
-        }
+        void loadLoginProviders()
     })
-    onUnmounted(() => providersRequest.abort())
+    onUnmounted(() => {
+        const request = providersRequest
+        providersRequest = undefined
+        request?.abort()
+    })
+
+    async function loadLoginProviders() {
+        if (providersRequest) return
+
+        const request = new AbortController()
+        providersRequest = request
+        providersStatus.value = providersStatus.value === 'error' ? 'retrying' : 'loading'
+        const timeout = window.setTimeout(() => request.abort(), PROVIDERS_TIMEOUT_MS)
+
+        try {
+            const response = await getLoginProviders(request.signal)
+            request.signal.throwIfAborted()
+            if (!Array.isArray(response?.data)) throw new Error('Invalid login providers response')
+
+            const restoreFocus = retryButton.value === document.activeElement
+            providers.value = response.data
+            providersStatus.value = 'ready'
+            if (restoreFocus) {
+                await nextTick()
+                if (document.activeElement === document.body) {
+                    const target = isLoading.value ? identifierInput.value : providerSelect.value ?? identifierInput.value
+                    target?.focus()
+                }
+            }
+        } catch {
+            if (providersRequest === request) providersStatus.value = 'error'
+        } finally {
+            window.clearTimeout(timeout)
+            if (providersRequest === request) providersRequest = undefined
+        }
+    }
 
     function changeProvider() {
         identifier.value = ''
@@ -122,9 +158,25 @@
         />
       </div>
       <template v-else>
-        <div v-if="providers.length" class="form-field">
+        <div v-if="providersStatus !== 'ready'">
+          <AuthFeedback
+            v-if="providersStatus === 'error'"
+            message="Directory sign-in is temporarily unavailable. You can still sign in with a local account."
+            error
+          />
+          <p v-else role="status">Loading sign-in options…</p>
+          <button
+            v-if="providersStatus !== 'loading'"
+            ref="retryButton"
+            class="button"
+            type="button"
+            :aria-disabled="providersStatus === 'retrying'"
+            @click="loadLoginProviders"
+          >Retry</button>
+        </div>
+        <div v-else-if="providers.length" class="form-field">
           <label for="login-provider">Sign in with</label>
-          <select id="login-provider" v-model="providerId" :disabled="isLoading" @change="changeProvider">
+          <select id="login-provider" ref="providerSelect" v-model="providerId" :disabled="isLoading" @change="changeProvider">
             <option value="">Local account</option>
             <option v-for="provider in providers" :key="provider.id" :value="provider.id">
               {{ provider.name }} ({{ provider.protocol.toUpperCase() }})
@@ -135,6 +187,7 @@
           <label for="email">{{ loginLabels[loginAttribute] }}</label>
           <input
             id="email"
+            ref="identifierInput"
             v-model.trim="identifier"
             :type="loginAttribute === 'mail' ? 'email' : 'text'"
             :autocomplete="loginAttribute === 'mail' ? 'email' : 'username'"
