@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from app.api.v1.schemas.base import BaseResponseSchema, ListResponse
 
@@ -15,6 +15,13 @@ class ApplicationResponse(BaseResponseSchema):
 
 class ApplicationDetailResponse(ApplicationResponse):
     updated_at: datetime
+
+
+class ApplicationCreatedResponse(ApplicationResponse):
+    model_config = ConfigDict(validate_by_name=True)
+
+    client_secret: str
+    client_secret_expires_at: int = 0
 
 
 class ApplicationListResponse(ListResponse[ApplicationResponse]):

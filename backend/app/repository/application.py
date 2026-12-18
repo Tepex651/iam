@@ -23,10 +23,33 @@ class ApplicationRepository(BaseRepository[Application]):
         count = await self.session.scalar(select(func.count()).select_from(Application))
         return rows.all(), count or 0
 
-    async def get_registration(self, client_id: UUID) -> Application | None:
+    async def get_registration(self, client_id: UUID, *, for_update: bool = False) -> Application | None:
         statement = (
             select(Application)
             .where(Application.id == client_id)
             .options(defer(Application.secret_hash, raiseload=True))
         )
+        if for_update:
+            statement = statement.with_for_update()
         return await self.session.scalar(statement)
+
+    async def create_registration(self, *, name: str, enabled: bool, secret_hash: bytes) -> Application:
+        application = Application(name=name, enabled=enabled, secret_hash=secret_hash)
+        self.session.add(application)
+        await self.session.flush()
+        return application
+
+    async def update_registration(
+        self, client_id: UUID, *, name: str | None, enabled: bool | None
+    ) -> Application | None:
+        application = await self.get_registration(client_id, for_update=True)
+        if application is None:
+            return None
+        if name is not None:
+            application.name = name
+        if enabled is not None:
+            application.enabled = enabled
+        if self.session.is_modified(application):
+            await self.session.flush()
+            await self.session.refresh(application, attribute_names=["updated_at"])
+        return application
