@@ -28,7 +28,8 @@
 }
 
 .auth-feedback--error {
-  border-color: #b91c1c;
+  color: var(--color-error);
+  border-color: var(--color-error);
 }
 
 .auth-feedback h1 {

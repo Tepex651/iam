@@ -147,10 +147,9 @@
 
 .password-form {
   margin-block: 1rem;
-  color: #262626;
 }
 
-.password-form .form-error {
-  color: #b91c1c;
+.form-error {
+  color: var(--color-error);
 }
 </style>
