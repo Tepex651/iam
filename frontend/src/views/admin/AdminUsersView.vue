@@ -80,15 +80,15 @@
 
     <section class="users-card" :aria-busy="loading">
       <div v-if="sessionError || error" class="state">
-        <p class="error" role="alert">{{ sessionError || error }}</p>
-        <button class="page-control" type="button" @click="retry">Retry</button>
+        <p class="text-error" role="alert">{{ sessionError || error }}</p>
+        <button class="button" type="button" @click="retry">Retry</button>
       </div>
       <p v-else-if="loading" class="state" role="status">{{ userId ? 'Loading user…' : 'Loading users…' }}</p>
       <dl v-else-if="selected" class="user-details">
         <div><dt>Email</dt><dd>{{ selected.email }}</dd></div>
         <div>
           <dt>Status</dt>
-          <dd><span class="user-status" :class="{ active: selected.active }">{{ selected.active ? 'Active' : 'Inactive' }}</span></dd>
+          <dd><span class="status-badge" :class="{ 'status-badge--positive': selected.active }">{{ selected.active ? 'Active' : 'Inactive' }}</span></dd>
         </div>
         <div><dt>Role</dt><dd>{{ selected.role ?? 'Unassigned' }}</dd></div>
         <div>
@@ -119,7 +119,7 @@
                   </RouterLink>
                   <span class="user-email">{{ user.email }}</span>
                 </th>
-                <td><span class="user-status" :class="{ active: user.active }">{{ user.active ? 'Active' : 'Inactive' }}</span></td>
+                <td><span class="status-badge" :class="{ 'status-badge--positive': user.active }">{{ user.active ? 'Active' : 'Inactive' }}</span></td>
                 <td>{{ user.role ?? 'Unassigned' }}</td>
                 <td>
                   <time v-if="user.last_login_at" :datetime="user.last_login_at">{{ formatDate(user.last_login_at) }}</time>
@@ -131,8 +131,8 @@
         </div>
         <nav v-if="total > pageSize" class="pagination" aria-label="User pages">
           <span>{{ offset + 1 }}–{{ offset + users.length }} of {{ total }}</span>
-          <RouterLink v-if="page > 1" class="page-control" :to="listLocation(page - 1)">Previous</RouterLink>
-          <RouterLink v-if="offset + users.length < total" class="page-control" :to="listLocation(page + 1)">Next</RouterLink>
+          <RouterLink v-if="page > 1" class="button" :to="listLocation(page - 1)">Previous</RouterLink>
+          <RouterLink v-if="offset + users.length < total" class="button" :to="listLocation(page + 1)">Next</RouterLink>
         </nav>
       </template>
     </section>
@@ -154,7 +154,6 @@
   max-width: 1100px;
   margin: 0 auto;
   padding-block: clamp(1rem, 4vw, 3rem);
-  color-scheme: light dark;
 }
 
 .users-header {
@@ -173,9 +172,6 @@
 .state a,
 .user-link {
   padding: 0;
-  color: var(--color-text);
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 
 .users-header a {
@@ -218,7 +214,6 @@ tbody tr:focus-within,
 tbody tr:hover { background: var(--color-background-soft); }
 
 .user-link {
-  color: var(--color-heading);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -227,19 +222,6 @@ tbody tr:hover { background: var(--color-background-soft); }
   display: block;
   font-size: 0.85rem;
   overflow-wrap: anywhere;
-}
-
-.user-status {
-  display: inline-block;
-  padding: 0.1rem 0.5rem;
-  border-radius: 6px;
-  background: var(--color-background-mute);
-  font-size: 0.8rem;
-}
-
-.user-status.active {
-  color: light-dark(#166534, #bbf7d0);
-  background: light-dark(#dcfce7, #153c2a);
 }
 
 .user-details {
@@ -260,8 +242,7 @@ tbody tr:hover { background: var(--color-background-soft); }
 }
 
 .state { padding: 1rem; }
-.state .page-control { margin-top: 0.75rem; }
-.error { color: light-dark(#b91c1c, #fca5a5); }
+.state .button { margin-top: 0.75rem; }
 
 .pagination {
   display: flex;
@@ -277,15 +258,4 @@ tbody tr:hover { background: var(--color-background-soft); }
   font-size: 0.85rem;
 }
 
-.page-control {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--color-border-hover);
-  border-radius: 7px;
-  background: var(--color-background);
-  color: var(--color-heading);
-  font: inherit;
-  cursor: pointer;
-}
-
-.page-control:hover { background: var(--color-background-soft); }
 </style>

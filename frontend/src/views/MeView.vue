@@ -134,7 +134,7 @@
           {{ changingPassword ? 'Changing password…' : 'Change password' }}
         </button>
       </form>
-      <button type="button" :disabled="signingOut || changingPassword" @click="signOut">Sign out</button>
+      <button class="button" type="button" :disabled="signingOut || changingPassword" @click="signOut">Sign out</button>
     </template>
     <p v-if="errorMessage || sessionError" class="form-error" role="alert">{{ errorMessage || sessionError }}</p>
   </AuthLayout>

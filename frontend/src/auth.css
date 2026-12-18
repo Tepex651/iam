@@ -36,9 +36,9 @@
     color: var(--color-heading);
 }
 
-.form-field input,
-.form-field select {
+.form-field :is(input, select, textarea) {
     width: 100%;
+    min-width: 0;
     box-sizing: border-box;
     padding: 11px 12px;
     border: 1px solid var(--color-control-border);
@@ -48,36 +48,24 @@
     background: var(--color-control-background);
 }
 
-.form-field input:focus,
-.form-field select:focus {
+.form-field :is(input, select, textarea):focus {
     border-color: var(--color-focus);
 }
 
-.form-field input::placeholder {
+.form-field :is(input, textarea)::placeholder {
     color: var(--color-text-muted);
     opacity: 1;
 }
 
 /* Submit button */
-.auth-form button[type="submit"] {
+:where(.auth-form button[type="submit"]) {
     width: 100%;
     padding: 12px;
     border: none;
     border-radius: 7px;
-    background: var(--color-action-background);
-    color: var(--color-action-text);
     font-size: 14px;
     font-weight: 500;
     cursor: pointer;
-}
-
-.auth-form button[type="submit"]:enabled:hover {
-    background: var(--color-action-hover-background);
-}
-
-.auth-form button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
 }
 
 /* Footer */
@@ -88,24 +76,7 @@
 
 .auth-footer a,
 .profile-navigation a {
-    color: var(--color-link);
     font-weight: 600;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
-    transition: none;
-}
-
-.auth-footer a:hover,
-.profile-navigation a:hover {
-    background: var(--color-background-mute);
-}
-
-.auth-form :is(input, select, button):focus-visible,
-.auth-feedback button:focus-visible,
-.auth-footer a:focus-visible,
-.profile-navigation a:focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
 }
 
 /* Mobile */

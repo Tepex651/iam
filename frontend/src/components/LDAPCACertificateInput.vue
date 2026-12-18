@@ -45,36 +45,37 @@
     />
     <small v-if="hasCurrentCertificate" :id="`${id}-help`">The current certificate is kept unless you upload a replacement.</small>
     <small v-else :id="`${id}-help`">Upload a PEM file for a private CA. An empty CA setting uses the system trust store.</small>
-    <p v-if="error" class="certificate-error" role="alert">{{ error }}</p>
-    <button v-if="file || error" type="button" class="clear-file" :disabled="disabled" @click="clearFile">
+    <p v-if="error" class="text-error" role="alert">{{ error }}</p>
+    <button v-if="file || error" type="button" class="button button--text clear-file" :disabled="disabled" @click="clearFile">
       Clear selected file
     </button>
   </div>
 </template>
 
 <style scoped>
-.form-field input,
-.form-field label {
-  color: inherit;
+small {
+  color: var(--color-text-muted);
 }
 
-.form-field input {
-  background: var(--color-background);
-  border-color: var(--color-border-hover);
+input::file-selector-button {
+  margin-inline-end: 0.5rem;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid var(--color-control-border);
+  border-radius: 4px;
+  background: var(--color-background-soft);
+  color: var(--color-heading);
+  font: inherit;
 }
 
-.certificate-error {
-  color: light-dark(#b91c1c, #fca5a5);
+input:enabled::file-selector-button {
+  cursor: pointer;
+}
+
+input:enabled::file-selector-button:hover {
+  background: var(--color-background-mute);
 }
 
 .clear-file {
   align-self: flex-start;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  background: none;
-  border: 0;
-  text-decoration: underline;
-  cursor: pointer;
 }
 </style>

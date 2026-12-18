@@ -273,7 +273,7 @@
       <button
         v-if="!sessionError"
         ref="newProviderButton"
-        class="provider-button primary"
+        class="button button--primary"
         type="button"
         :disabled="saving || panel === 'create'"
         @click="showCreate"
@@ -282,15 +282,15 @@
       </button>
     </header>
 
-    <p v-if="sessionError" class="error" role="alert">{{ sessionError }}</p>
+    <p v-if="sessionError" class="text-error" role="alert">{{ sessionError }}</p>
     <template v-else>
       <p v-if="notice" class="notice" role="status">{{ notice }}</p>
 
       <div class="provider-workspace" :class="{ 'has-panel': panel }">
         <section class="provider-card provider-list" aria-label="Provider list" :aria-busy="listLoading">
           <div v-if="listError" class="state">
-            <p class="error" role="alert">{{ listError }}</p>
-            <button class="provider-button" type="button" @click="loadProviders()">Retry</button>
+            <p class="text-error" role="alert">{{ listError }}</p>
+            <button class="button" type="button" @click="loadProviders()">Retry</button>
           </div>
           <p v-else-if="listLoading && providers.length === 0" class="state" role="status">Loading providers…</p>
           <p v-else-if="providers.length === 0" class="state">No identity providers yet.</p>
@@ -307,7 +307,7 @@
                 <tr v-for="provider in providers" :key="provider.id" :class="{ selected: selectedId === provider.id }">
                   <td>
                     <button
-                      class="provider-name"
+                      class="button button--text provider-name"
                       type="button"
                       :disabled="saving"
                       :aria-current="selectedId === provider.id ? 'true' : undefined"
@@ -316,7 +316,7 @@
                     <span class="provider-id">{{ provider.id }}</span>
                   </td>
                   <td>{{ providerTypeLabel(provider) }}</td>
-                  <td><span class="provider-status" :class="{ enabled: provider.enabled }">
+                  <td><span class="status-badge" :class="{ 'status-badge--positive': provider.enabled }">
                     {{ provider.enabled ? 'Enabled' : 'Disabled' }}
                   </span></td>
                 </tr>
@@ -325,13 +325,13 @@
             <nav v-if="total > pageSize" class="pagination" aria-label="Provider pages">
               <span>{{ offset + 1 }}–{{ offset + providers.length }} of {{ total }}</span>
               <button
-                class="provider-button"
+                class="button"
                 type="button"
                 :disabled="listLoading || offset === 0"
                 @click="loadProviders(offset - pageSize)"
               >Previous</button>
               <button
-                class="provider-button"
+                class="button"
                 type="button"
                 :disabled="listLoading || offset + providers.length >= total"
                 @click="loadProviders(offset + pageSize)"
@@ -350,7 +350,7 @@
             </h2>
             <button
               v-if="panel === 'details'"
-              class="provider-button"
+              class="button"
               type="button"
               :disabled="saving"
               @click="closePanel"
@@ -398,12 +398,12 @@
                 </template>
               </dl>
               <div class="panel-actions">
-                <button class="provider-button" type="button" :disabled="saving" @click="showPanel('settings')">
+                <button class="button" type="button" :disabled="saving" @click="showPanel('settings')">
                   Edit provider
                 </button>
                 <button
                   v-if="!hasLinkedAccounts || selected.protocol === ProviderProtocol.LDAP"
-                  class="provider-button"
+                  class="button"
                   type="button"
                   :disabled="saving"
                   @click="showDetails(selected.id, 'config')"
@@ -417,12 +417,12 @@
                 <div class="panel-actions">
                   <button
                     ref="cancelDeleteButton"
-                    class="provider-button"
+                    class="button"
                     type="button"
                     :disabled="saving"
                     @click="setDeleteConfirmation(false)"
                   >Cancel</button>
-                  <button class="provider-button danger" type="button" :disabled="saving" @click="removeProvider">
+                  <button class="button button--danger" type="button" :disabled="saving" @click="removeProvider">
                     {{ saving ? 'Deleting…' : 'Confirm deletion' }}
                   </button>
                 </div>
@@ -430,13 +430,13 @@
               <button
                 v-else
                 ref="deleteButton"
-                class="provider-button danger"
+                class="button button--danger"
                 type="button"
                 :disabled="saving"
                 @click="setDeleteConfirmation(true)"
               >Delete provider</button>
             </template>
-            <p v-if="panelError" class="error" role="alert">{{ panelError }}</p>
+            <p v-if="panelError" class="text-error" role="alert">{{ panelError }}</p>
           </template>
         </section>
       </div>
@@ -459,7 +459,6 @@
   max-width: 1100px;
   margin: 0 auto;
   padding-block: clamp(1rem, 4vw, 3rem);
-  color-scheme: light dark;
 }
 
 .providers-header,
@@ -486,10 +485,7 @@
   display: inline-block;
   margin-bottom: 0.25rem;
   padding: 0;
-  color: var(--color-text);
   font-size: 0.875rem;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 
 .provider-workspace {
@@ -546,17 +542,8 @@
 }
 
 .provider-name {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-heading);
-  font: inherit;
   font-weight: 600;
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
   overflow-wrap: anywhere;
-  cursor: pointer;
 }
 
 .provider-id {
@@ -565,24 +552,11 @@
   font-size: 0.8rem;
 }
 
-.provider-status {
-  display: inline-block;
-  padding: 0.1rem 0.5rem;
-  border-radius: 6px;
-  background: var(--color-background-mute);
-  font-size: 0.8rem;
-}
-
-.provider-status.enabled {
-  color: light-dark(#166534, #bbf7d0);
-  background: light-dark(#dcfce7, #153c2a);
-}
-
 .state {
   padding: 1rem;
 }
 
-.state > .provider-button {
+.state > .button {
   margin-top: 0.75rem;
 }
 
@@ -600,39 +574,6 @@
   margin: 0 0 0.55rem;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-}
-
-.provider-button,
-.provider-panel :deep(.provider-button) {
-  width: fit-content;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--color-border-hover);
-  border-radius: 7px;
-  background: var(--color-background);
-  color: var(--color-heading);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.provider-panel :deep(.provider-form .provider-button) {
-  width: 100%;
-}
-
-.provider-button.primary {
-  border-color: transparent;
-  background: light-dark(#171717, #f8f8f8);
-  color: light-dark(#fff, #171717);
-}
-
-.provider-button.danger,
-.error {
-  color: light-dark(#b91c1c, #fca5a5);
-}
-
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
 }
 
 .pagination,
@@ -669,7 +610,7 @@ button:disabled {
 
 .notice {
   margin-bottom: 1rem;
-  color: light-dark(#166534, #bbf7d0);
+  color: var(--color-success);
 }
 
 @media (min-width: 880px) {

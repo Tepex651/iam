@@ -241,9 +241,11 @@
         Enabled
       </label>
     </fieldset>
-    <p v-if="error" class="form-error" role="alert">{{ error }}</p>
-    <button type="submit" :disabled="busy || !canSave">{{ busy ? 'Saving…' : mode ? 'Save changes' : 'Create provider' }}</button>
-    <button class="provider-button" type="button" :disabled="busy" @click="emit('cancel')">Cancel</button>
+    <p v-if="error" class="text-error" role="alert">{{ error }}</p>
+    <button class="button button--primary" type="submit" :disabled="busy || !canSave">
+      {{ busy ? 'Saving…' : mode ? 'Save changes' : 'Create provider' }}
+    </button>
+    <button class="button" type="button" :disabled="busy" @click="emit('cancel')">Cancel</button>
   </form>
 </template>
 
@@ -264,32 +266,18 @@
   border: 0;
 }
 
-.provider-form .form-field,
-.provider-form .form-field label {
+.provider-form .form-field {
+  color: var(--color-heading);
   font-size: 0.875rem;
   font-weight: 500;
-  color: inherit;
 }
 
 .form-field small {
-  color: var(--color-text);
-  font-weight: normal;
+  color: var(--color-text-muted);
 }
 
-.provider-form :is(.form-field input, select, textarea) {
+.provider-form .button {
   width: 100%;
-  min-width: 0;
-  padding: 0.65rem 0.75rem;
-  color: var(--color-heading);
-  background: var(--color-background);
-  border: 1px solid var(--color-border-hover);
-  border-radius: 7px;
-  font: inherit;
-}
-
-.provider-form :is(.form-field input, select, textarea):focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
 }
 
 .form-field textarea {
@@ -311,7 +299,7 @@
   padding-block: 0.25rem;
 }
 
-.form-error {
-  color: light-dark(#b91c1c, #fca5a5);
+.enabled-field input {
+  accent-color: var(--color-action-background);
 }
 </style>
