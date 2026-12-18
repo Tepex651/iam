@@ -17,6 +17,7 @@ from app.api.exceptions import (
 )
 from app.api.health import router as health_router
 from app.api.session_cookies import SessionCookies
+from app.api.v1.routers.application import router as application_router
 from app.api.v1.routers.auth import create_auth_router
 from app.api.v1.routers.identity_provider import router as identity_provider_router
 from app.api.v1.routers.me import create_me_router
@@ -98,6 +99,7 @@ def _setup_routers(app: FastAPI, session_cookies: SessionCookies, browser_securi
     api_router.include_router(user_router)
     api_router.include_router(identity_provider_router)
     api_router.include_router(permission_router)
+    api_router.include_router(application_router)
 
     app.include_router(api_router)
 

@@ -1,0 +1,21 @@
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import Field
+
+from app.api.v1.schemas.base import BaseResponseSchema, ListResponse
+
+
+class ApplicationResponse(BaseResponseSchema):
+    client_id: UUID = Field(validation_alias="id")
+    client_name: str = Field(validation_alias="name")
+    enabled: bool
+    created_at: datetime
+
+
+class ApplicationDetailResponse(ApplicationResponse):
+    updated_at: datetime
+
+
+class ApplicationListResponse(ListResponse[ApplicationResponse]):
+    pass

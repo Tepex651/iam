@@ -1,3 +1,4 @@
+from .application import Application as Application
 from .challenge import Challenge as Challenge
 from .external_identity import ExternalIdentity as ExternalIdentity
 from .identity_provider import IdentityProvider as IdentityProvider

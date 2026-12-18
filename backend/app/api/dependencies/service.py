@@ -10,6 +10,7 @@ from app.clients.smtp_client import SMTPClient
 from app.containers.enums import ChallengeType
 from app.db.session import get_db_session
 from app.notification.email_notification import EmailNotification
+from app.repository.application import ApplicationRepository
 from app.repository.challenge import ChallengeRepository
 from app.repository.external_identity import ExternalIdentityRepository
 from app.repository.identity_provider import IdentityProviderRepository
@@ -193,3 +194,7 @@ def get_permission_service(db_session: DBSessionDep) -> PermissionService:
     return PermissionService(
         permission_repository=PermissionRepository(db_session),
     )
+
+
+def get_application_repository(db_session: DBSessionDep) -> ApplicationRepository:
+    return ApplicationRepository(db_session)
