@@ -1,7 +1,8 @@
 from collections.abc import Sequence
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import defer
 
 from app.db.models.application import Application
@@ -53,3 +54,12 @@ class ApplicationRepository(BaseRepository[Application]):
             await self.session.flush()
             await self.session.refresh(application, attribute_names=["updated_at"])
         return application
+
+    async def rotate_secret(self, client_id: UUID, *, secret_hash: bytes) -> datetime | None:
+        statement = (
+            update(Application)
+            .where(Application.id == client_id)
+            .values(secret_hash=secret_hash)
+            .returning(Application.updated_at)
+        )
+        return await self.session.scalar(statement)

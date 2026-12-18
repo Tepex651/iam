@@ -24,5 +24,12 @@ class ApplicationCreatedResponse(ApplicationResponse):
     client_secret_expires_at: int = 0
 
 
+class ApplicationSecretRotatedResponse(BaseResponseSchema):
+    client_id: UUID
+    client_secret: str
+    client_secret_expires_at: int = 0
+    updated_at: datetime
+
+
 class ApplicationListResponse(ListResponse[ApplicationResponse]):
     pass

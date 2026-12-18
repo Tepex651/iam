@@ -22,6 +22,7 @@ from app.repository.token import TokenRepository
 from app.repository.user import UserRepository
 from app.security.hasher import AsyncSecureHasher
 from app.security.password.encryption import Encryption
+from app.service.application_service import ApplicationService
 from app.service.auth_service import AuthService
 from app.service.authentication_service import AuthenticationService
 from app.service.challenge_service import ChallengeService
@@ -196,5 +197,5 @@ def get_permission_service(db_session: DBSessionDep) -> PermissionService:
     )
 
 
-def get_application_repository(db_session: DBSessionDep) -> ApplicationRepository:
-    return ApplicationRepository(db_session)
+def get_application_service(db_session: DBSessionDep) -> ApplicationService:
+    return ApplicationService(ApplicationRepository(db_session))
