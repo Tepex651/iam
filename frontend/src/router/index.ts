@@ -33,9 +33,15 @@ const routes: RouteRecordRaw[] = [
     {
         path: '/admin',
         component: () => import('@/components/admin/AdminShell.vue'),
-        redirect: { name: 'admin-users' },
         meta: { requiresAuth: true, requiresAdmin: true },
         children: [
+            {
+                path: 'overview',
+                alias: '',
+                name: 'admin-overview',
+                component: () => import('@/views/admin/AdminOverviewView.vue'),
+                props: route => ({ sessionError: route.meta.sessionError }),
+            },
             {
                 path: 'identity-providers',
                 name: 'identity-providers',

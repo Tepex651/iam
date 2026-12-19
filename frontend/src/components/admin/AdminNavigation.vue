@@ -11,20 +11,31 @@ const usersLocation = computed(() => {
 
 <template>
   <nav class="admin-navigation" aria-label="Administration">
-    <p>Identity</p>
-    <RouterLink
-      :to="{ name: 'admin-users' }"
-      :class="{ 'is-current': usersLocation === 'location' }"
-      :aria-current="usersLocation"
-    >
-      Users
-    </RouterLink>
-    <RouterLink :to="{ name: 'identity-providers' }">Identity providers</RouterLink>
+    <div class="navigation-group">
+      <p>General</p>
+      <RouterLink :to="{ name: 'admin-overview' }">Overview</RouterLink>
+    </div>
+    <div class="navigation-group">
+      <p>Identity</p>
+      <RouterLink
+        :to="{ name: 'admin-users' }"
+        :class="{ 'is-current': usersLocation === 'location' }"
+        :aria-current="usersLocation"
+      >
+        Users
+      </RouterLink>
+      <RouterLink :to="{ name: 'identity-providers' }">Identity providers</RouterLink>
+    </div>
   </nav>
 </template>
 
 <style scoped>
 .admin-navigation {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.navigation-group {
   display: grid;
   gap: var(--space-1);
 }
