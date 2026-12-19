@@ -20,6 +20,9 @@
         type UpdateIdentityProvider,
     } from '@/api/identityProviders'
     import AdminPageHeading from '@/components/admin/AdminPageHeading.vue'
+    import AdminPagination from '@/components/admin/AdminPagination.vue'
+    import AdminStatusBadge from '@/components/admin/AdminStatusBadge.vue'
+    import AdminTable from '@/components/admin/AdminTable.vue'
     import IdentityProviderForm from '@/components/IdentityProviderForm.vue'
 
     const props = defineProps<{ sessionError?: string }>()
@@ -285,43 +288,48 @@
       <p v-if="notice" class="notice" role="status">{{ notice }}</p>
 
       <div class="provider-workspace" :class="{ 'has-panel': panel }">
-        <section class="provider-card provider-list" aria-label="Provider list" :aria-busy="listLoading">
-          <div v-if="listError" class="state">
-            <p class="text-error" role="alert">{{ listError }}</p>
-            <button class="button" type="button" @click="loadProviders()">Retry</button>
-          </div>
-          <p v-else-if="listLoading && providers.length === 0" class="state" role="status">Loading providers…</p>
-          <p v-else-if="providers.length === 0" class="state">No identity providers yet.</p>
-          <template v-else>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Name</th>
-                  <th scope="col">Provider type</th>
-                  <th scope="col">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="provider in providers" :key="provider.id" :class="{ selected: selectedId === provider.id }">
-                  <td>
-                    <button
-                      class="button button--text provider-name"
-                      type="button"
-                      :disabled="saving"
-                      :aria-current="selectedId === provider.id ? 'true' : undefined"
-                      @click="showDetails(provider.id)"
-                    >{{ provider.name }}</button>
-                    <span class="provider-id">{{ provider.id }}</span>
-                  </td>
-                  <td>{{ providerTypeLabel(provider) }}</td>
-                  <td><span class="status-badge" :class="{ 'status-badge--positive': provider.enabled }">
-                    {{ provider.enabled ? 'Enabled' : 'Disabled' }}
-                  </span></td>
-                </tr>
-              </tbody>
-            </table>
-            <nav v-if="total > pageSize" class="pagination" aria-label="Provider pages">
-              <span>{{ offset + 1 }}–{{ offset + providers.length }} of {{ total }}</span>
+        <AdminTable
+          label="Provider list"
+          :loading="listLoading"
+          :empty="providers.length === 0"
+          :error="listError"
+          loading-message="Loading providers…"
+          empty-message="No identity providers yet."
+          @retry="loadProviders()"
+        >
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Provider type</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="provider in providers" :key="provider.id" :class="{ selected: selectedId === provider.id }">
+              <td>
+                <button
+                  class="button button--text provider-name"
+                  type="button"
+                  :disabled="saving"
+                  :aria-current="selectedId === provider.id ? 'true' : undefined"
+                  @click="showDetails(provider.id)"
+                >{{ provider.name }}</button>
+                <span class="provider-id">{{ provider.id }}</span>
+              </td>
+              <td>{{ providerTypeLabel(provider) }}</td>
+              <td>
+                <AdminStatusBadge :positive="provider.enabled">{{ provider.enabled ? 'Enabled' : 'Disabled' }}</AdminStatusBadge>
+              </td>
+            </tr>
+          </tbody>
+          <template #pagination>
+            <AdminPagination
+              v-if="total > pageSize"
+              label="Provider pages"
+              :first="offset + 1"
+              :last="offset + providers.length"
+              :total="total"
+            >
               <button
                 class="button"
                 type="button"
@@ -334,11 +342,11 @@
                 :disabled="listLoading || offset + providers.length >= total"
                 @click="loadProviders(offset + pageSize)"
               >Next</button>
-            </nav>
+            </AdminPagination>
           </template>
-        </section>
+        </AdminTable>
 
-        <section v-if="panel" class="provider-card provider-panel" aria-labelledby="provider-panel-title">
+        <section v-if="panel" class="admin-panel provider-panel" aria-labelledby="provider-panel-title">
           <header class="panel-header">
             <h2 id="provider-panel-title" ref="panelTitle" tabindex="-1">
               <template v-if="panel === 'create'">New provider</template>
@@ -383,7 +391,7 @@
                 <dt>Provider type</dt>
                 <dd>{{ providerTypeLabel(selected) }}</dd>
                 <dt>Status</dt>
-                <dd>{{ selected.enabled ? 'Enabled' : 'Disabled' }}</dd>
+                <dd><AdminStatusBadge :positive="selected.enabled">{{ selected.enabled ? 'Enabled' : 'Disabled' }}</AdminStatusBadge></dd>
                 <template v-for="(value, field) in selected.config" :key="field">
                   <template v-if="field !== 'ca_certificate_pem' && field !== 'profile'">
                     <dt>{{ configLabels[field] ?? field }}</dt>
@@ -457,14 +465,6 @@
   gap: 1rem;
 }
 
-.provider-card {
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-  background: var(--color-surface);
-}
-
 .provider-panel {
   display: grid;
   gap: 1rem;
@@ -478,29 +478,7 @@
   font-weight: 600;
 }
 
-.provider-list table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.provider-list th,
-.provider-list td {
-  padding: 0.75rem clamp(0.4rem, 2vw, 1rem);
-  border-bottom: 1px solid var(--color-border);
-  text-align: left;
-}
-
-.provider-list th {
-  background: var(--color-background-soft);
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.provider-list tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.provider-list tr.selected {
+.selected {
   background: var(--color-background-soft);
 }
 
@@ -513,14 +491,6 @@
   display: block;
   overflow-wrap: anywhere;
   font-size: 0.8rem;
-}
-
-.state {
-  padding: 1rem;
-}
-
-.state > .button {
-  margin-top: 0.75rem;
 }
 
 .provider-details {
@@ -539,23 +509,11 @@
   white-space: pre-wrap;
 }
 
-.pagination,
 .panel-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-}
-
-.pagination {
-  justify-content: flex-end;
-  padding: 0.75rem 1rem;
-  border-top: 1px solid var(--color-border);
-}
-
-.pagination span {
-  margin-right: auto;
-  font-size: 0.85rem;
 }
 
 .delete-confirmation {
