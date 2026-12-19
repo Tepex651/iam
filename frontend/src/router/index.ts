@@ -57,8 +57,12 @@ const routes: RouteRecordRaw[] = [
             {
                 path: 'users/:userId',
                 name: 'admin-user-details',
-                component: AdminUsersView,
-                props: route => ({ userId: route.params.userId, sessionError: route.meta.sessionError }),
+                component: () => import('@/views/admin/AdminUserProfileView.vue'),
+                props: route => ({
+                    userId: route.params.userId,
+                    viewerId: route.meta.profile?.id,
+                    sessionError: route.meta.sessionError,
+                }),
             },
         ],
     },
