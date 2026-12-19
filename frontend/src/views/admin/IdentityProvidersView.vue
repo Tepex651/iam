@@ -19,7 +19,7 @@
         type LDAPConfigPatch,
         type UpdateIdentityProvider,
     } from '@/api/identityProviders'
-    import AuthLayout from '@/components/AuthLayout.vue'
+    import AdminPageHeading from '@/components/admin/AdminPageHeading.vue'
     import IdentityProviderForm from '@/components/IdentityProviderForm.vue'
 
     const props = defineProps<{ sessionError?: string }>()
@@ -264,23 +264,21 @@
 </script>
 
 <template>
-  <AuthLayout class="providers-page">
-    <header class="providers-header">
-      <div>
-        <RouterLink class="profile-link" :to="{ name: 'me' }">Your profile</RouterLink>
-        <h1>Identity providers</h1>
-      </div>
-      <button
-        v-if="!sessionError"
-        ref="newProviderButton"
-        class="button button--primary"
-        type="button"
-        :disabled="saving || panel === 'create'"
-        @click="showCreate"
-      >
-        New provider
-      </button>
-    </header>
+  <div>
+    <AdminPageHeading title="Identity providers">
+      <template #actions>
+        <button
+          v-if="!sessionError"
+          ref="newProviderButton"
+          class="button button--primary"
+          type="button"
+          :disabled="saving || panel === 'create'"
+          @click="showCreate"
+        >
+          New provider
+        </button>
+      </template>
+    </AdminPageHeading>
 
     <p v-if="sessionError" class="text-error" role="alert">{{ sessionError }}</p>
     <template v-else>
@@ -441,51 +439,16 @@
         </section>
       </div>
     </template>
-  </AuthLayout>
+  </div>
 </template>
 
 <style scoped>
-:global(body:has(.providers-page)) {
-  display: block;
-}
-
-:global(#app:has(.providers-page)) {
-  display: block;
-  width: 100%;
-  padding: clamp(1rem, 3vw, 2rem);
-}
-
-.providers-page {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding-block: clamp(1rem, 4vw, 3rem);
-}
-
-.providers-header,
 .panel-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-}
-
-.providers-header {
-  margin-bottom: 1.5rem;
-}
-
-.providers-header h1 {
-  color: var(--color-heading);
-  font-size: clamp(1.65rem, 4vw, 2.25rem);
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.profile-link {
-  display: inline-block;
-  margin-bottom: 0.25rem;
-  padding: 0;
-  font-size: 0.875rem;
 }
 
 .provider-workspace {
@@ -498,20 +461,20 @@
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-background);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
 }
 
 .provider-panel {
   display: grid;
   gap: 1rem;
-  padding: clamp(1rem, 3vw, 1.5rem);
+  padding: var(--space-5);
 }
 
 .panel-header h2 {
   overflow-wrap: anywhere;
   color: var(--color-heading);
-  font-size: 1.25rem;
+  font-size: var(--font-size-section-title);
   font-weight: 600;
 }
 
@@ -613,7 +576,7 @@
   color: var(--color-success);
 }
 
-@media (min-width: 880px) {
+@container admin-content (min-width: 52rem) {
   .provider-workspace.has-panel {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   }

@@ -3,7 +3,7 @@
     import { useRoute, useRouter } from 'vue-router'
 
     import { getAdminUser, listAdminUsers, type AdminUser } from '@/api/adminUsers'
-    import AuthLayout from '@/components/AuthLayout.vue'
+    import AdminPageHeading from '@/components/admin/AdminPageHeading.vue'
 
     const props = defineProps<{ userId?: string; sessionError?: string }>()
     const route = useRoute()
@@ -70,13 +70,12 @@
 </script>
 
 <template>
-  <AuthLayout class="users-page">
-    <header class="users-header">
-      <RouterLink :to="userId ? listLocation(page) : { name: 'me' }">
-        {{ userId ? 'Back to users' : 'Your profile' }}
-      </RouterLink>
-      <h1>{{ userId ? (selected?.username ?? 'User details') : 'Users' }}</h1>
-    </header>
+  <div>
+    <AdminPageHeading :title="userId ? (selected?.username ?? 'User details') : 'Users'">
+      <template v-if="userId" #back>
+        <RouterLink class="back-link" :to="listLocation(page)">Back to users</RouterLink>
+      </template>
+    </AdminPageHeading>
 
     <section class="users-card" :aria-busy="loading">
       <div v-if="sessionError || error" class="state">
@@ -136,62 +135,35 @@
         </nav>
       </template>
     </section>
-  </AuthLayout>
+  </div>
 </template>
 
 <style scoped>
-:global(body:has(.users-page)) {
-  display: block;
-}
-
-:global(#app:has(.users-page)) {
-  display: block;
-  width: 100%;
-  padding: clamp(1rem, 3vw, 2rem);
-}
-
-.users-page {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding-block: clamp(1rem, 4vw, 3rem);
-}
-
-.users-header {
-  margin-bottom: 1.5rem;
-}
-
-.users-header h1 {
-  color: var(--color-heading);
-  font-size: clamp(1.65rem, 4vw, 2.25rem);
-  font-weight: 600;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-
-.users-header a,
+.back-link,
 .state a,
 .user-link {
   padding: 0;
 }
 
-.users-header a {
+.back-link {
   display: inline-block;
-  margin-bottom: 0.25rem;
-  font-size: 0.875rem;
+  margin-bottom: var(--space-2);
+  font-size: var(--font-size-secondary);
 }
 
 .users-card {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-background);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
 }
 
 .table-scroll { overflow-x: auto; }
 
 table {
   width: 100%;
+  min-width: 22rem;
   border-collapse: collapse;
   text-align: left;
 }
@@ -228,7 +200,7 @@ tbody tr:hover { background: var(--color-background-soft); }
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: 1.25rem;
-  padding: clamp(1rem, 3vw, 1.5rem);
+  padding: var(--space-5);
 }
 
 .user-details dt {
