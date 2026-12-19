@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import { ref } from 'vue'
     import { initResetPassword } from '@/api/auth'
+    import { getErrorMessage } from '@/api/client'
     import AuthFeedback from '@/components/AuthFeedback.vue'
     import AuthLayout from '@/components/AuthLayout.vue'
 
@@ -19,7 +20,7 @@
             await initResetPassword(email.value)
             isSubmitted.value = true
         } catch (error) {
-            errorMessage.value = (error as Error).message
+            errorMessage.value = getErrorMessage(error, 'Unable to request a password reset.')
         } finally {
             isLoading.value = false
         }

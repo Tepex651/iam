@@ -1,6 +1,6 @@
-import { mutate, request, type ListResponse } from './auth'
+import { mutate, request, type ListResponse } from './client'
 
-const PROVIDERS = '/api/v1/identity-providers'
+const PROVIDERS = '/identity-providers'
 
 export enum ProviderProtocol {
     LDAP = 'ldap',
@@ -75,31 +75,19 @@ export function getIdentityProvider(id: string, signal?: AbortSignal) {
 }
 
 export function createIdentityProvider(provider: CreateIdentityProvider) {
-    return mutate<IdentityProvider>(PROVIDERS, 'POST', {
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(provider),
-    })
+    return mutate<IdentityProvider>(PROVIDERS, 'POST', provider)
 }
 
 export function updateIdentityProvider(id: string, changes: UpdateIdentityProvider) {
-    return mutate<IdentityProvider>(`${PROVIDERS}/${encodeURIComponent(id)}`, 'PATCH', {
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(changes),
-    })
+    return mutate<IdentityProvider>(`${PROVIDERS}/${encodeURIComponent(id)}`, 'PATCH', changes)
 }
 
 export function replaceIdentityProviderConfig(id: string, config: IdentityProvider['config']) {
-    return mutate<IdentityProvider>(`${PROVIDERS}/${encodeURIComponent(id)}/config`, 'PUT', {
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(config),
-    })
+    return mutate<IdentityProvider>(`${PROVIDERS}/${encodeURIComponent(id)}/config`, 'PUT', config)
 }
 
 export function patchLDAPConfig(id: string, changes: LDAPConfigPatch) {
-    return mutate<IdentityProvider>(`${PROVIDERS}/${encodeURIComponent(id)}/config`, 'PATCH', {
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(changes),
-    })
+    return mutate<IdentityProvider>(`${PROVIDERS}/${encodeURIComponent(id)}/config`, 'PATCH', changes)
 }
 
 export function deleteIdentityProvider(id: string) {

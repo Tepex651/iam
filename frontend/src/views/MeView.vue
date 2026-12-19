@@ -1,7 +1,8 @@
 <script setup lang="ts">
     import { onUnmounted, ref, type PropType } from 'vue'
     import { useRoute, useRouter } from 'vue-router'
-    import { changePassword, logout, type ApiError, type UserProfile } from '@/api/auth'
+    import { changePassword, logout, type UserProfile } from '@/api/auth'
+    import { ApiError, formErrors, getErrorMessage } from '@/api/client'
     import AuthLayout from '@/components/AuthLayout.vue'
 
     defineProps({
@@ -18,6 +19,8 @@
     const newPassword = ref('')
     const confirmPassword = ref('')
     const changingPassword = ref(false)
+    const passwordFields = ['old_password', 'new_password'] as const
+    const passwordFieldErrors = ref<Partial<Record<(typeof passwordFields)[number], string>>>({})
     const passwordError = ref('')
     const passwordSuccess = ref('')
 
@@ -25,6 +28,7 @@
         if (changingPassword.value || signingOut.value) return
 
         passwordError.value = ''
+        passwordFieldErrors.value = {}
         passwordSuccess.value = ''
         if (newPassword.value !== confirmPassword.value) {
             passwordError.value = 'New passwords do not match.'
@@ -38,7 +42,7 @@
             try {
                 result = await submit()
             } catch (error) {
-                if ((error as Partial<ApiError>).code !== 'invalid_session') throw error
+                if (!(error instanceof ApiError) || error.code !== 'invalid_session') throw error
                 if (unmounted) return
                 // Re-enter the guard even when the current URL stays the same.
                 const failure = await router.replace({ path: route.path, query: route.query, hash: route.hash, force: true })
@@ -50,7 +54,9 @@
             confirmPassword.value = ''
             passwordSuccess.value = result.message
         } catch (error) {
-            passwordError.value = (error as Error).message
+            const feedback = formErrors(error, passwordFields, 'Unable to change your password.')
+            passwordError.value = feedback.message
+            passwordFieldErrors.value = feedback.fields
         } finally {
             changingPassword.value = false
         }
@@ -63,7 +69,7 @@
             await logout()
             await router.replace('/login')
         } catch (error) {
-            errorMessage.value = (error as Error).message
+            errorMessage.value = getErrorMessage(error, 'Unable to sign out.')
         } finally {
             signingOut.value = false
         }
@@ -102,9 +108,15 @@
             v-model="currentPassword"
             type="password"
             autocomplete="current-password"
+            :aria-invalid="passwordFieldErrors.old_password ? true : undefined"
+            :aria-describedby="passwordFieldErrors.old_password ? 'current-password-error' : undefined"
             :disabled="changingPassword"
             required
+            @input="passwordFieldErrors.old_password = undefined"
           />
+          <p v-if="passwordFieldErrors.old_password" id="current-password-error" class="form-error" role="alert">
+            {{ passwordFieldErrors.old_password }}
+          </p>
         </div>
         <div class="form-field">
           <label for="new-password">New password</label>
@@ -113,9 +125,15 @@
             v-model="newPassword"
             type="password"
             autocomplete="new-password"
+            :aria-invalid="passwordFieldErrors.new_password ? true : undefined"
+            :aria-describedby="passwordFieldErrors.new_password ? 'new-password-error' : undefined"
             :disabled="changingPassword"
             required
+            @input="passwordFieldErrors.new_password = undefined"
           />
+          <p v-if="passwordFieldErrors.new_password" id="new-password-error" class="form-error" role="alert">
+            {{ passwordFieldErrors.new_password }}
+          </p>
         </div>
         <div class="form-field">
           <label for="confirm-password">Confirm new password</label>

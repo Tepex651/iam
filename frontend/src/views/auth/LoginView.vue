@@ -1,7 +1,8 @@
 <script setup lang="ts">
     import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
     import { useRoute, useRouter } from 'vue-router'
-    import { getLoginProviders, login, verifyMfa, type ApiError, type LoginProvider } from '@/api/auth'
+    import { getLoginProviders, login, verifyMfa, type LoginProvider } from '@/api/auth'
+    import { ApiError, getErrorMessage } from '@/api/client'
     import AuthLayout from '@/components/AuthLayout.vue'
     import AuthFeedback from '@/components/AuthFeedback.vue'
 
@@ -101,12 +102,12 @@
             await router.replace(destination?.meta.requiresAuth
                 ? { path: destination.path, query: destination.query, hash: destination.hash }
                 : '/me')
-        } catch (cause) {
-            const error = cause as Error & Partial<ApiError>
-            if (challengeToken.value && (error.status === 401 || error.code === 'account_disabled')) {
+        } catch (error) {
+            if (challengeToken.value && error instanceof ApiError
+                && (error.status === 401 || error.code === 'account_disabled')) {
                 backToSignIn()
             }
-            errorMessage.value = error.message
+            errorMessage.value = getErrorMessage(error, 'Unable to sign in.')
         } finally {
             isLoading.value = false
         }

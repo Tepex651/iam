@@ -3,6 +3,7 @@
     import { useRoute, useRouter } from 'vue-router'
 
     import { getAdminUser, listAdminUsers, type AdminUser } from '@/api/adminUsers'
+    import { getErrorMessage } from '@/api/client'
     import AdminFeedback from '@/components/admin/AdminFeedback.vue'
     import AdminPageHeading from '@/components/admin/AdminPageHeading.vue'
     import AdminPagination from '@/components/admin/AdminPagination.vue'
@@ -66,7 +67,7 @@
                 }
             }
         } catch (cause) {
-            if (!signal.aborted) error.value = cause instanceof Error ? cause.message : 'Unable to load user data.'
+            if (!signal.aborted) error.value = getErrorMessage(cause, 'Unable to load user data.')
         } finally {
             if (!signal.aborted) loading.value = false
         }

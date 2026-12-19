@@ -2,7 +2,7 @@
     import { nextTick, onMounted, onUnmounted, ref } from 'vue'
     import { useRoute, useRouter } from 'vue-router'
 
-    import { ApiError } from '@/api/auth'
+    import { ApiError, getErrorMessage } from '@/api/client'
     import {
         createIdentityProvider,
         deleteIdentityProvider,
@@ -104,7 +104,7 @@
             total.value = page.count
             offset.value = start
         } catch (error) {
-            if (!signal.aborted) listError.value = (error as Error).message
+            if (!signal.aborted) listError.value = getErrorMessage(error, 'Unable to load identity providers.')
         } finally {
             if (!signal.aborted) listLoading.value = false
         }
@@ -146,7 +146,7 @@
                 showPanel('details')
             }
         } catch (error) {
-            if (!signal.aborted) panelError.value = (error as Error).message
+            if (!signal.aborted) panelError.value = getErrorMessage(error, 'Unable to load provider details.')
         } finally {
             if (!signal.aborted) detailLoading.value = false
         }
@@ -180,7 +180,7 @@
             showPanel('details')
             void loadProviders()
         } catch (error) {
-            if (mounted) panelError.value = (error as Error).message
+            if (mounted) panelError.value = getErrorMessage(error, 'Unable to create the identity provider.')
         } finally {
             saving.value = false
         }
@@ -203,7 +203,7 @@
             if (!mounted) return
             panelError.value = error instanceof ApiError && error.code === 'identity_provider_in_use'
                 ? 'This provider now has linked accounts. Reopen the configuration to see the fields you can edit.'
-                : (error as Error).message
+                : getErrorMessage(error, 'Unable to save the identity provider.')
         } finally {
             saving.value = false
         }
@@ -248,7 +248,7 @@
             if (!mounted) return
             panelError.value = error instanceof ApiError && error.code === 'identity_provider_in_use'
                 ? 'This provider has linked accounts and cannot be deleted.'
-                : (error as Error).message
+                : getErrorMessage(error, 'Unable to delete the identity provider.')
         } finally {
             saving.value = false
         }

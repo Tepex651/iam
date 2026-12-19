@@ -1,7 +1,8 @@
 <script setup lang="ts">
     import { onMounted, onUnmounted, ref } from 'vue'
     import { useRoute, useRouter } from 'vue-router'
-    import { confirmEmail, isChallengeToken, type ApiError } from '@/api/auth'
+    import { confirmEmail, isChallengeToken } from '@/api/auth'
+    import { ApiError } from '@/api/client'
     import AuthFeedback from '@/components/AuthFeedback.vue'
     import AuthLayout from '@/components/AuthLayout.vue'
 
@@ -25,8 +26,7 @@
             }
         } catch (error) {
             if (request.signal.aborted) return
-            const { status } = error as Partial<ApiError>
-            if (status === undefined || ![400, 404, 422].includes(status)) {
+            if (!(error instanceof ApiError) || ![400, 404, 422].includes(error.status)) {
                 errorMessage.value = 'Could not confirm your email. Please try again.'
                 return
             }

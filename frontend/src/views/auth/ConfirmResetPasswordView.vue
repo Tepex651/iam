@@ -1,7 +1,8 @@
 <script setup lang="ts">
     import { computed, ref } from 'vue'
     import { useRoute } from 'vue-router'
-    import { confirmResetPassword, isChallengeToken, type ApiError } from '@/api/auth'
+    import { confirmResetPassword, isChallengeToken } from '@/api/auth'
+    import { ApiError, getErrorMessage } from '@/api/client'
     import AuthFeedback from '@/components/AuthFeedback.vue'
     import AuthLayout from '@/components/AuthLayout.vue'
 
@@ -50,13 +51,12 @@
             confirmPassword.value = ''
             successMessage.value = result.message
         } catch (error) {
-            const { code } = error as Partial<ApiError>
-            if (code !== undefined && INVALID_LINK_ERRORS.has(code)) {
+            if (error instanceof ApiError && error.code !== undefined && INVALID_LINK_ERRORS.has(error.code)) {
                 rejectedToken.value = submittedToken
                 newPassword.value = ''
                 confirmPassword.value = ''
             } else {
-                errorMessage.value = (error as Error).message
+                errorMessage.value = getErrorMessage(error, 'Unable to reset your password.')
             }
         } finally {
             isLoading.value = false

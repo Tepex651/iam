@@ -1,6 +1,7 @@
-import { request, type ListResponse, type UserProfile } from './auth'
+import type { UserProfile } from './auth'
+import { request, type ListResponse } from './client'
 
-const USERS = '/api/v1/users'
+const USERS = '/users'
 
 export interface AdminUser extends Omit<UserProfile, 'is_admin'> {
     active: boolean

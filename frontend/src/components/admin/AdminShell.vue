@@ -6,6 +6,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { logout } from '@/api/auth'
+import { getErrorMessage } from '@/api/client'
 import AdminNavigation from './AdminNavigation.vue'
 
 type Theme = 'light' | 'dark'
@@ -98,7 +99,7 @@ async function signOut() {
     await logout()
     await router.replace({ name: 'login' })
   } catch (error) {
-    signOutError.value = error instanceof Error ? error.message : 'Unable to sign out.'
+    signOutError.value = getErrorMessage(error, 'Unable to sign out.')
   } finally {
     signingOut.value = false
   }

@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
-import { getMe, refreshSession, type ApiError, type UserProfile } from '@/api/auth'
+import { getMe, refreshSession, type UserProfile } from '@/api/auth'
+import { ApiError, getErrorMessage } from '@/api/client'
 import ConfirmEmailView from '@/views/auth/ConfirmEmailView.vue'
 import ConfirmResetPasswordView from '@/views/auth/ConfirmResetPasswordView.vue'
 import LoginView from '@/views/auth/LoginView.vue'
@@ -73,9 +74,8 @@ const router = createRouter({
 async function checkSession(signal: AbortSignal) {
     try {
         return { profile: await getMe(signal) }
-    } catch (cause) {
-        const error = cause as Partial<ApiError>
-        if (error.code !== 'invalid_session' || signal.aborted) throw error
+    } catch (error) {
+        if (!(error instanceof ApiError) || error.code !== 'invalid_session' || signal.aborted) throw error
     }
 
     const result = await refreshSession()
@@ -106,14 +106,15 @@ router.beforeEach(async to => {
         }
         to.meta.profile = session.profile
         if (to.meta.requiresAdmin && !session.profile?.is_admin) return { name: 'me', replace: true }
-    } catch (cause) {
+    } catch (error) {
         if (signal.aborted) return false
-        const error = cause as Partial<ApiError>
-        if (error.status === 401 || error.code === 'account_disabled'
-            || (error.status === 403 && (!error.code || error.code === 'forbidden'))) {
+        if (error instanceof ApiError && (
+            error.status === 401 || error.code === 'account_disabled'
+            || (error.status === 403 && (!error.code || error.code === 'forbidden'))
+        )) {
             return signIn
         }
-        to.meta.sessionError = error.message ?? 'Unable to check your session.'
+        to.meta.sessionError = getErrorMessage(error, 'Unable to check your session.')
     } finally {
         if (sessionCheck === controller) sessionCheck = undefined
     }

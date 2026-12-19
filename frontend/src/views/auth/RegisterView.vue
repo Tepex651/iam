@@ -3,6 +3,7 @@
     import AuthFeedback from '@/components/AuthFeedback.vue'
     import AuthLayout from '@/components/AuthLayout.vue'
     import { register } from '@/api/auth'
+    import { getErrorMessage } from '@/api/client'
 
     const email = ref('')
     const password = ref('')
@@ -26,7 +27,7 @@
             verificationEmail.value = result.email
             password.value = ''
         } catch (error) {
-            errorMessage.value = (error as Error).message
+            errorMessage.value = getErrorMessage(error, 'Unable to create your account.')
         } finally {
             isLoading.value = false
         }
