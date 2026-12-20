@@ -7,6 +7,10 @@ const usersLocation = computed(() => {
   if (route.name === 'admin-user-details') return 'location'
   if (route.name === 'admin-users') return 'page'
 })
+const applicationsLocation = computed(() => {
+  if (route.name === 'admin-application-details') return 'location'
+  if (route.name === 'admin-applications') return 'page'
+})
 </script>
 
 <template>
@@ -25,6 +29,16 @@ const usersLocation = computed(() => {
         Users
       </RouterLink>
       <RouterLink :to="{ name: 'identity-providers' }">Identity providers</RouterLink>
+    </div>
+    <div class="navigation-group">
+      <p>Access management</p>
+      <RouterLink
+        :to="{ name: 'admin-applications' }"
+        :class="{ 'is-current': applicationsLocation === 'location' }"
+        :aria-current="applicationsLocation"
+      >
+        Applications
+      </RouterLink>
     </div>
   </nav>
 </template>

@@ -64,6 +64,18 @@ const routes: RouteRecordRaw[] = [
                     sessionError: route.meta.sessionError,
                 }),
             },
+            {
+                path: 'applications',
+                name: 'admin-applications',
+                component: () => import('@/views/admin/AdminApplicationsView.vue'),
+                props: route => ({ sessionError: route.meta.sessionError }),
+            },
+            {
+                path: 'applications/:clientId',
+                name: 'admin-application-details',
+                component: () => import('@/views/admin/AdminApplicationDetailView.vue'),
+                props: route => ({ clientId: route.params.clientId, sessionError: route.meta.sessionError }),
+            },
         ],
     },
     { path: '/register', component: RegisterView },

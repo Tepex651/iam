@@ -6,7 +6,10 @@ defineProps<{ title: string }>()
   <header class="admin-page-heading">
     <div>
       <slot name="back" />
-      <h1>{{ title }}</h1>
+      <div class="heading-title">
+        <h1>{{ title }}</h1>
+        <slot name="status" />
+      </div>
     </div>
     <slot name="actions" />
   </header>
@@ -29,5 +32,12 @@ defineProps<{ title: string }>()
   line-height: 1.25;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
+}
+
+.heading-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
 }
 </style>
