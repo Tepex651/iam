@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import '@fontsource-variable/inter'
 import '@/assets/admin.css'
 
 import { computed, onUnmounted, ref, watch } from 'vue'
@@ -7,35 +6,12 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { logout } from '@/api/auth'
 import { getErrorMessage } from '@/api/client'
+import ThemeSwitch from '@/components/ThemeSwitch.vue'
+import { useTheme } from '@/theme'
 import AdminNavigation from './AdminNavigation.vue'
 
-type Theme = 'light' | 'dark'
-
-const themeKey = 'auth-service:admin-theme'
-const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
+const { theme, setTheme } = useTheme()
 const desktop = window.matchMedia('(min-width: 48rem)')
-
-function savedTheme(): Theme | undefined {
-  try {
-    const value = localStorage.getItem(themeKey)
-    if (value === 'light' || value === 'dark') return value
-  } catch {
-    // Theme switching also works when browser storage is unavailable.
-  }
-}
-
-const preference = ref(savedTheme())
-const systemDark = ref(systemTheme.matches)
-const theme = computed(() => preference.value ?? (systemDark.value ? 'dark' : 'light'))
-
-function setTheme(value: Theme) {
-  preference.value = value
-  try {
-    localStorage.setItem(themeKey, value)
-  } catch {
-    // Keep the selected theme for the current console visit.
-  }
-}
 
 const route = useRoute()
 const router = useRouter()
@@ -65,10 +41,6 @@ function closeOnCurrentLink(event: MouseEvent) {
   }
 }
 
-function onSystemThemeChange(event: MediaQueryListEvent) {
-  systemDark.value = event.matches
-}
-
 function onDesktop(event: MediaQueryListEvent) {
   if (event.matches && drawerOpen.value) {
     closeDrawer()
@@ -84,10 +56,8 @@ watch(() => route.fullPath, () => {
   account.value?.hidePopover()
 }, { flush: 'post' })
 
-systemTheme.addEventListener('change', onSystemThemeChange)
 desktop.addEventListener('change', onDesktop)
 onUnmounted(() => {
-  systemTheme.removeEventListener('change', onSystemThemeChange)
   desktop.removeEventListener('change', onDesktop)
 })
 
@@ -107,7 +77,7 @@ async function signOut() {
 </script>
 
 <template>
-  <div class="admin-shell" :data-theme="theme">
+  <div class="iam-theme admin-shell" :data-theme="theme">
     <a class="skip-link" href="#admin-content" @click.prevent="content?.focus()">Skip to content</a>
     <aside class="admin-sidebar">
       <div class="admin-brand">IAM Console</div>
@@ -126,10 +96,7 @@ async function signOut() {
         >Menu</button>
 
         <div class="toolbar-actions">
-          <div class="theme-control" role="group" aria-label="Color theme">
-            <button type="button" :aria-pressed="theme === 'light'" @click="setTheme('light')">Light</button>
-            <button type="button" :aria-pressed="theme === 'dark'" @click="setTheme('dark')">Dark</button>
-          </div>
+          <ThemeSwitch :theme="theme" @select="setTheme" />
           <template v-if="profile">
             <button class="button account-trigger" type="button" popovertarget="admin-account">
               <span class="account-initial" aria-hidden="true">{{ (profile.username || profile.email).slice(0, 1) }}</span>
@@ -220,7 +187,6 @@ async function signOut() {
 }
 
 .toolbar-actions,
-.theme-control,
 .account-trigger,
 .drawer-heading {
   display: flex;
@@ -230,39 +196,6 @@ async function signOut() {
 .toolbar-actions {
   gap: var(--space-3);
   margin-inline-start: auto;
-}
-
-.theme-control {
-  height: var(--control-height);
-  gap: var(--space-1);
-  padding: var(--space-1);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-background-soft);
-}
-
-.theme-control button {
-  align-self: stretch;
-  min-width: 2.8rem;
-  padding-inline: var(--space-2);
-  border: 1px solid transparent;
-  border-radius: calc(var(--radius-control) - var(--space-1));
-  background: transparent;
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: var(--font-size-secondary);
-  cursor: pointer;
-}
-
-.theme-control button:hover {
-  color: var(--color-heading);
-}
-
-.theme-control button[aria-pressed="true"] {
-  border-color: var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-heading);
-  font-weight: 600;
 }
 
 .account-trigger {

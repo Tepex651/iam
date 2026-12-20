@@ -1,5 +1,7 @@
 import './auth.css'
 import './assets/main.css'
+import './assets/theme.css'
+import '@fontsource-variable/inter'
 
 import { createApp } from 'vue'
 import router from '@/router'
