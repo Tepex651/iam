@@ -3,16 +3,17 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Security
 
-from app.api.dependencies.auth import admin_only
+from app.api.dependencies.auth import admin_only, require_permission
 from app.api.dependencies.service import get_user_service
 from app.api.v1.schemas.requests.user import ActivateUserRequest, UpdateUserRoleRequest, UserListQuery
 from app.api.v1.schemas.responses.user import AdminUserResponse, UserListResponse, UserResponse
 from app.service.user_service import UserService
 
-router = APIRouter(prefix="/v1/users", tags=["user"], dependencies=[Security(admin_only)])
+router = APIRouter(prefix="/v1/users", tags=["user"])
+read_permission = Security(require_permission("user:read"))
 
 
-@router.get("", response_model=UserListResponse)
+@router.get("", response_model=UserListResponse, dependencies=[read_permission])
 async def get_users(
     query: Annotated[UserListQuery, Depends()],
     user_service: Annotated[UserService, Depends(get_user_service)],
@@ -26,7 +27,7 @@ async def get_users(
     return UserListResponse(data=[AdminUserResponse.model_validate(user) for user in users], count=count)
 
 
-@router.get("/{user_id}", response_model=AdminUserResponse)
+@router.get("/{user_id}", response_model=AdminUserResponse, dependencies=[read_permission])
 async def get_user(
     user_id: UUID,
     user_service: Annotated[UserService, Depends(get_user_service)],
@@ -35,7 +36,7 @@ async def get_user(
     return AdminUserResponse.model_validate(user)
 
 
-@router.patch("/{user_id}/role", response_model=UserResponse)
+@router.patch("/{user_id}/role", response_model=UserResponse, dependencies=[Security(admin_only)])
 async def patch_user_role(
     user_id: UUID,
     body: UpdateUserRoleRequest,
@@ -46,7 +47,7 @@ async def patch_user_role(
     return UserResponse.model_validate(user)
 
 
-@router.patch("/{user_id}/active", response_model=UserResponse)
+@router.patch("/{user_id}/active", response_model=UserResponse, dependencies=[Security(admin_only)])
 async def patch_user_active(
     user_id: UUID, body: ActivateUserRequest, user_service: Annotated[UserService, Depends(get_user_service)]
 ) -> UserResponse:

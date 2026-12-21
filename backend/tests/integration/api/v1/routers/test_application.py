@@ -94,19 +94,21 @@ async def test_list_applications_validates_pagination(api_client, admin_session,
     assert (await api_client.get(APPLICATIONS, params=params)).status_code == 422
 
 
+@pytest.mark.parametrize("role", ["user", "admin"])
 async def test_application_endpoints_use_current_read_permission(
-    api_client, application_factory, account_factory, access_token_factory, session_factory
+    api_client, application_factory, account_factory, access_token_factory, session_factory, role
 ):
     application = await application_factory("Crypto Backtest")
     routes = (APPLICATIONS, f"{APPLICATIONS}/{application.id}")
     for route in routes:
         assert (await api_client.get(route)).status_code == 401
 
-    account = await account_factory()
+    account = await account_factory(role=role)
     token = access_token_factory(account, is_admin=True)
     api_client.cookies.set("access_token", token)
     for route in routes:
-        assert (await api_client.get(route)).status_code == 403
+        expected = 200 if role == "admin" else 403
+        assert (await api_client.get(route)).status_code == expected
 
     async with session_factory.begin() as session:
         read_id = (
@@ -114,7 +116,8 @@ async def test_application_endpoints_use_current_read_permission(
                 select(Permission.id).where(Permission.resource == "application", Permission.action == "read")
             )
         ).one()
-        await RolePermissionRepository(session).grant(account.role_id, read_id)
+        if role == "user":
+            await RolePermissionRepository(session).grant(account.role_id, read_id)
 
     for route in routes:
         assert (await api_client.get(route)).status_code == 200

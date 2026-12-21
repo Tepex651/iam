@@ -73,9 +73,6 @@ def admin_only(user: Annotated[User, Depends(get_current_user)]) -> User:
 
 def require_permission(code: str) -> Callable[[User], User]:
     def check_permission(user: Annotated[User, Depends(get_current_user)]) -> User:
-        if user.is_admin:
-            return user
-
         if user.role is None or not any(permission.code == code for permission in user.role.permissions):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,

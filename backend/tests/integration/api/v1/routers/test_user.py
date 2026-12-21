@@ -4,7 +4,10 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import select
 
+from app.db.models.permission import Permission
+from app.repository.role_permission import RolePermissionRepository
 from app.service.user_service import UserService
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio(loop_scope="session")]
@@ -190,3 +193,32 @@ async def test_admin_list_rejects_invalid_pagination(api_client, account_factory
     admin = await account_factory(role="admin")
     api_client.cookies.set("access_token", access_token_factory(admin, is_admin=True))
     assert (await api_client.get("/api/v1/users", params=query)).status_code == 422
+
+
+async def test_user_read_grant_is_read_only_and_revocable(
+    api_client, account_factory, access_token_factory, session_factory
+):
+    actor = await account_factory()
+    target = await account_factory()
+    token = access_token_factory(actor)
+    api_client.cookies.set("access_token", token)
+    routes = ("/api/v1/users", f"/api/v1/users/{target.id}")
+
+    async with session_factory.begin() as session:
+        permission_id = await session.scalar(
+            select(Permission.id).where(Permission.resource == "user", Permission.action == "read")
+        )
+        assert permission_id is not None
+        await RolePermissionRepository(session).grant(actor.role_id, permission_id)
+
+    for route in routes:
+        assert (await api_client.get(route)).status_code == 200
+    assert (await api_client.patch(f"{routes[1]}/role", json={"role": "admin"})).status_code == 403
+    assert (await api_client.patch(f"{routes[1]}/active", json={"active": False})).status_code == 403
+
+    async with session_factory.begin() as session:
+        await RolePermissionRepository(session).revoke(actor.role_id, permission_id)
+
+    assert api_client.cookies.get("access_token") == token
+    for route in routes:
+        assert (await api_client.get(route)).status_code == 403

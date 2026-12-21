@@ -51,15 +51,15 @@ async def test_registry_rejects_incorrect_hash_length(session_factory, length):
             await session.execute(insert(Application).values(name="Test application", secret_hash=bytes(length)))
 
 
-async def test_registry_permissions_are_seeded_without_role_grants(session_factory):
+async def test_registry_permissions_are_seeded_for_admin(session_factory):
     async with session_factory() as session:
         permissions = await session.scalars(select(Permission).where(Permission.resource == "application"))
         grants = await session.execute(
-            select(Permission.id).join(Role.permissions).where(Permission.resource == "application")
+            select(Role.name, Permission.action).join(Role.permissions).where(Permission.resource == "application")
         )
 
     assert sorted(permission.code for permission in permissions) == ["application:read", "application:write"]
-    assert grants.all() == []
+    assert sorted(grants.all()) == [("admin", "read"), ("admin", "write")]
 
 
 @pytest.mark.usefixtures("permission_probe_routes")
