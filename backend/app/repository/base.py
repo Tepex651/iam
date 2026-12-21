@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from sqlalchemy import UnaryExpression, asc, desc, func, select
+from sqlalchemy import ColumnElement, UnaryExpression, asc, desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import DeclarativeBase, InstrumentedAttribute
 
@@ -51,15 +51,19 @@ class BaseRepository[T: DeclarativeBase]:
         offset: int = 0,
         sort_by: str = "created_at",
         sort_order: str = "asc",
+        filters: tuple[ColumnElement[bool], ...] = (),
+        tie_breaker: str | None = None,
     ) -> tuple[Sequence[T], int]:
         if self.model is None:
             raise ValueError("Repository model is not set")
 
         order_expr = self._get_sort_expression(sort_by, sort_order)
 
-        stmt = select(self.model).order_by(order_expr).limit(limit).offset(offset)
-
-        count_stmt = select(func.count()).select_from(self.model)
+        stmt = select(self.model).where(*filters).order_by(order_expr)
+        if tie_breaker is not None:
+            stmt = stmt.order_by(self._get_sort_expression(tie_breaker, "asc"))
+        stmt = stmt.limit(limit).offset(offset)
+        count_stmt = select(func.count()).select_from(self.model).where(*filters)
 
         result = await self.session.execute(stmt)
         count = await self.session.scalar(count_stmt)

@@ -1,19 +1,18 @@
-from pydantic import field_validator
+from typing import Annotated
+
+from pydantic import Field, StringConstraints
 
 from app.api.v1.schemas.base import BaseRequestSchema
+from app.api.v1.schemas.requests.permission import Description
+
+PermissionCode = Annotated[str, StringConstraints(max_length=101, pattern=r"^[^:]+:[^:]+$")]
 
 
-class CreateRoleRequest(BaseRequestSchema):
-    name: str
-    description: str | None = None
+class SaveRoleRequest(BaseRequestSchema):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
+    description: Description | None = None
+    permissions: set[PermissionCode]
 
 
-class AdminUpdateRolePermissionsRequest(BaseRequestSchema):
-    permissions: set[str]
-
-    @field_validator("permissions")
-    def validate_codes(cls, values):
-        for code in values:
-            if ":" not in code:
-                raise ValueError("Invalid permission code")
-        return values
+class CreateRoleRequest(SaveRoleRequest):
+    permissions: set[PermissionCode] = Field(default_factory=set)

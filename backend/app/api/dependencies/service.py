@@ -17,7 +17,6 @@ from app.repository.identity_provider import IdentityProviderRepository
 from app.repository.mfa.user_mfa import UserMFARepository
 from app.repository.permission import PermissionRepository
 from app.repository.role import RoleRepository
-from app.repository.role_permission import RolePermissionRepository
 from app.repository.token import TokenRepository
 from app.repository.user import UserRepository
 from app.security.hasher import AsyncSecureHasher
@@ -184,7 +183,6 @@ def get_auth_service(
 def get_role_service(db_session: DBSessionDep) -> RoleService:
     return RoleService(
         role_repository=RoleRepository(db_session),
-        role_permission_repository=RolePermissionRepository(db_session),
         permission_service=PermissionService(
             permission_repository=PermissionRepository(db_session),
         ),

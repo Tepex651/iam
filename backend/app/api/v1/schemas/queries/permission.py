@@ -6,4 +6,9 @@ from app.api.v1.schemas.base import BaseQuerySchema
 
 
 class PermissionListQuery(BaseQuerySchema):
-    sort_by: Literal["resource", "action"] = Field("resource", min_length=2, max_length=50)
+    limit: int = Field(100, ge=1, le=1000)
+    offset: int = Field(0, ge=0)
+    sort_by: Literal["resource", "action"] = "resource"
+    search: str | None = Field(None, max_length=255)
+    resource: str | None = Field(None, max_length=50)
+    action: str | None = Field(None, max_length=50)

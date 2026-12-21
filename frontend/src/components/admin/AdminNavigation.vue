@@ -11,6 +11,10 @@ const applicationsLocation = computed(() => {
   if (route.name === 'admin-application-details') return 'location'
   if (route.name === 'admin-applications') return 'page'
 })
+const rolesLocation = computed(() => {
+  if (route.name === 'admin-roles') return 'page'
+  if (route.name === 'admin-permissions' || route.name === 'admin-role-create' || route.name === 'admin-role-detail') return 'location'
+})
 </script>
 
 <template>
@@ -39,6 +43,11 @@ const applicationsLocation = computed(() => {
       >
         Applications
       </RouterLink>
+      <RouterLink
+        :to="{ name: 'admin-roles' }"
+        :class="{ 'is-current': rolesLocation === 'location' }"
+        :aria-current="rolesLocation"
+      >Roles &amp; permissions</RouterLink>
     </div>
   </nav>
 </template>

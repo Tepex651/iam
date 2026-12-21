@@ -20,6 +20,8 @@ declare module 'vue-router' {
 }
 
 const AdminUsersView = () => import('@/views/admin/AdminUsersView.vue')
+const AdminAccessManagementView = () => import('@/views/admin/AdminAccessManagementView.vue')
+const AdminRoleEditorView = () => import('@/views/admin/AdminRoleEditorView.vue')
 
 const routes: RouteRecordRaw[] = [
     { path: '/login', name: 'login', component: LoginView },
@@ -75,6 +77,30 @@ const routes: RouteRecordRaw[] = [
                 name: 'admin-application-details',
                 component: () => import('@/views/admin/AdminApplicationDetailView.vue'),
                 props: route => ({ clientId: route.params.clientId, sessionError: route.meta.sessionError }),
+            },
+            {
+                path: 'roles',
+                name: 'admin-roles',
+                component: AdminAccessManagementView,
+                props: route => ({ tab: 'roles', sessionError: route.meta.sessionError }),
+            },
+            {
+                path: 'permissions',
+                name: 'admin-permissions',
+                component: AdminAccessManagementView,
+                props: route => ({ tab: 'permissions', sessionError: route.meta.sessionError }),
+            },
+            {
+                path: 'roles/new',
+                name: 'admin-role-create',
+                component: AdminRoleEditorView,
+                props: route => ({ sessionError: route.meta.sessionError }),
+            },
+            {
+                path: 'roles/:roleId',
+                name: 'admin-role-detail',
+                component: AdminRoleEditorView,
+                props: route => ({ roleId: route.params.roleId, sessionError: route.meta.sessionError }),
             },
         ],
     },

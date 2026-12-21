@@ -22,6 +22,7 @@ from app.api.v1.routers.auth import create_auth_router
 from app.api.v1.routers.identity_provider import router as identity_provider_router
 from app.api.v1.routers.me import create_me_router
 from app.api.v1.routers.permission import router as permission_router
+from app.api.v1.routers.role import router as role_router
 from app.api.v1.routers.user import router as user_router
 from app.bootstrap import bootstrap_app
 from app.clients.redis_client import create_redis_client
@@ -99,6 +100,7 @@ def _setup_routers(app: FastAPI, session_cookies: SessionCookies, browser_securi
     api_router.include_router(user_router)
     api_router.include_router(identity_provider_router)
     api_router.include_router(permission_router)
+    api_router.include_router(role_router)
     api_router.include_router(application_router)
 
     app.include_router(api_router)
