@@ -1,7 +1,8 @@
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { nextTick, ref } from 'vue'
+import { createRouter, createWebHistory, type RouteLocationNormalized, type RouteRecordRaw } from 'vue-router'
 
 import { getMe, refreshSession, type UserProfile } from '@/api/auth'
-import { ApiError, getErrorMessage } from '@/api/client'
+import { ApiError, getErrorMessage, isAccountUnavailable, isInvalidSession, setAccessRecovery } from '@/api/client'
 import ConfirmEmailView from '@/views/auth/ConfirmEmailView.vue'
 import ConfirmResetPasswordView from '@/views/auth/ConfirmResetPasswordView.vue'
 import LoginView from '@/views/auth/LoginView.vue'
@@ -12,9 +13,10 @@ import ResetPasswordView from '@/views/auth/ResetPasswordView.vue'
 declare module 'vue-router' {
     interface RouteMeta {
         requiresAuth?: boolean
-        requiresAdmin?: boolean
         profile?: UserProfile
         refreshChallenge?: string
+        signInDestination?: RouteLocationNormalized
+        signInError?: string
         sessionError?: string
     }
 }
@@ -35,7 +37,7 @@ const routes: RouteRecordRaw[] = [
     {
         path: '/admin',
         component: () => import('@/components/admin/AdminShell.vue'),
-        meta: { requiresAuth: true, requiresAdmin: true },
+        meta: { requiresAuth: true },
         children: [
             {
                 path: 'overview',
@@ -119,53 +121,94 @@ const router = createRouter({
     routes,
 })
 
-async function checkSession(signal: AbortSignal) {
-    try {
-        return { profile: await getMe(signal) }
-    } catch (error) {
-        if (!(error instanceof ApiError) || error.code !== 'invalid_session' || signal.aborted) throw error
-    }
+export const protectedViewBlocked = ref(false)
+let sessionCheck: AbortController | undefined
+let pendingSignIn: Pick<RouteLocationNormalized['meta'], 'refreshChallenge' | 'signInDestination' | 'signInError'> | undefined
+let redirectingToSignIn: Promise<unknown> | undefined
 
-    const result = await refreshSession()
-    signal.throwIfAborted()
-    if (result.challenge_token) {
-        return { refreshChallenge: result.challenge_token }
-    }
-    return { profile: await getMe(signal) }
+const signIn = { name: 'login', replace: true }
+
+function refreshRejected(error: unknown): boolean {
+    return isAccountUnavailable(error) || (error instanceof ApiError && error.status === 401)
 }
 
-let sessionCheck: AbortController | undefined
+function signInDetails(destination: RouteLocationNormalized, challenge?: string, error?: unknown) {
+    return {
+        signInDestination: destination,
+        refreshChallenge: challenge,
+        signInError: isAccountUnavailable(error) ? getErrorMessage(error, 'Unable to access your account.') : undefined,
+    }
+}
+
+function redirectToSignIn(challenge?: string, error?: unknown) {
+    const destination = router.currentRoute.value
+    if (!destination.meta.requiresAuth || redirectingToSignIn) return redirectingToSignIn
+    protectedViewBlocked.value = true
+    pendingSignIn = signInDetails(destination, challenge, error)
+    // Unmount protected content before navigating, including editors with leave guards.
+    redirectingToSignIn = nextTick().then(() => router.replace(signIn)).finally(() => {
+        pendingSignIn = undefined
+        redirectingToSignIn = undefined
+    })
+    return redirectingToSignIn
+}
+
+setAccessRecovery(async (error, canRefresh, signal) => {
+    if (protectedViewBlocked.value || !router.currentRoute.value.meta.requiresAuth) return false
+    if (isAccountUnavailable(error) || !canRefresh) {
+        await redirectToSignIn(undefined, error)
+        return false
+    }
+    try {
+        const result = await refreshSession()
+        signal?.throwIfAborted()
+        if (!result.challenge_token) return true
+        await redirectToSignIn(result.challenge_token)
+    } catch (refreshError) {
+        signal?.throwIfAborted()
+        if (!refreshRejected(refreshError)) throw refreshError
+        await redirectToSignIn(undefined, refreshError)
+    }
+    return false
+})
 
 router.beforeEach(async to => {
     sessionCheck?.abort()
-    if (!to.meta.requiresAuth) return
+    if (!to.meta.requiresAuth) {
+        if (to.name === 'login') Object.assign(to.meta, pendingSignIn)
+        return
+    }
 
     const controller = new AbortController()
     sessionCheck = controller
     const { signal } = controller
-    const signIn = { name: 'login', replace: true }
     try {
-        const session = await checkSession(signal)
-        if (signal.aborted) return false
-        if (session.refreshChallenge) {
-            // The sign-in view reads this from redirectedFrom, outside the URL and history state.
-            to.meta.refreshChallenge = session.refreshChallenge
-            return signIn
+        try {
+            to.meta.profile = await getMe(signal)
+        } catch (error) {
+            if (signal.aborted || !isInvalidSession(error)) throw error
+            const result = await refreshSession()
+            signal.throwIfAborted()
+            if (result.challenge_token) {
+                to.meta.refreshChallenge = result.challenge_token
+                return signIn
+            }
+            to.meta.profile = await getMe(signal)
         }
-        to.meta.profile = session.profile
-        if (to.meta.requiresAdmin && !session.profile?.is_admin) return { name: 'me', replace: true }
     } catch (error) {
         if (signal.aborted) return false
-        if (error instanceof ApiError && (
-            error.status === 401 || error.code === 'account_disabled'
-            || (error.status === 403 && (!error.code || error.code === 'forbidden'))
-        )) {
+        if (refreshRejected(error)) {
+            if (isAccountUnavailable(error)) to.meta.signInError = getErrorMessage(error, 'Unable to access your account.')
             return signIn
         }
         to.meta.sessionError = getErrorMessage(error, 'Unable to check your session.')
     } finally {
         if (sessionCheck === controller) sessionCheck = undefined
     }
+})
+
+router.afterEach((to, _from, failure) => {
+    if (!failure && (!to.meta.requiresAuth || to.meta.profile)) protectedViewBlocked.value = false
 })
 
 export default router

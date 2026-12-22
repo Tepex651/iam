@@ -33,6 +33,7 @@ watch(() => props.tab, () => {
   resource.value = ''
   page.value = 1
   notice.value = ''
+  creating.value = false
 }, { flush: 'sync' })
 
 watch([() => props.tab, () => props.sessionError, resourcesRevision], async ([tab, sessionError], _, onCleanup) => {
@@ -69,7 +70,7 @@ function closePermission(permission?: Permission, created?: boolean) {
 <template>
   <div>
     <AdminPageHeading title="Access Management">
-      <template v-if="!sessionError" #actions>
+      <template v-if="!loading && !error && !sessionError" #actions>
         <RouterLink v-if="tab === 'roles'" class="button button--primary" :to="{ name: 'admin-role-create' }">Create role</RouterLink>
         <button v-else class="button button--primary" type="button" @click="creating = true">Create permission</button>
       </template>
@@ -80,9 +81,9 @@ function closePermission(permission?: Permission, created?: boolean) {
       <RouterLink :to="{ name: 'admin-permissions' }">Permissions</RouterLink>
     </nav>
 
-    <div class="list-controls">
+    <div v-if="!error && !sessionError" class="list-controls">
       <div class="form-field search-field">
-        <input v-model="search" type="search" maxlength="255" :disabled="Boolean(sessionError)"
+        <input v-model="search" type="search" maxlength="255"
           :aria-label="`Search ${tab}`" :placeholder="`Search ${tab}…`">
       </div>
       <div v-if="tab === 'permissions'" class="form-field">
@@ -92,7 +93,7 @@ function closePermission(permission?: Permission, created?: boolean) {
         </select>
       </div>
     </div>
-    <p v-if="tab === 'permissions' && resourcesError" class="list-message" role="status">
+    <p v-if="tab === 'permissions' && !error && !sessionError && resourcesError" class="list-message" role="status">
       {{ resourcesError }}
       <button class="button" type="button" @click="resourcesRevision++">Retry resources</button>
     </p>

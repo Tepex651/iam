@@ -48,18 +48,17 @@ def create_auth_router(session_cookies: SessionCookies) -> APIRouter:
 
     @router.post(
         "/register",
-        response_model=RegisterResponse,
         status_code=status.HTTP_202_ACCEPTED,
     )
     async def register(
         body: CreateUserRequest,
         auth_service: Annotated[AuthService, Depends(get_auth_service)],
-    ):
+    ) -> RegisterResponse:
         await auth_service.register(username=body.username, password=body.password, email=body.email)
 
         return RegisterResponse(email=body.email)
 
-    @router.post("/login", response_model=LoginResponse)
+    @router.post("/login")
     async def login(
         credentials: Annotated[LoginRequest, Depends(limit_login)],
         response: Response,
@@ -88,10 +87,8 @@ def create_auth_router(session_cookies: SessionCookies) -> APIRouter:
                 logger.warning("login_provider_configuration_invalid", provider_id=provider.id)
         return ListResponse[LoginProviderResponse](data=data, count=len(data))
 
-    @router.post(
-        "/refresh",
-        response_model=LoginResponse,
-    )
+    # The reuse branch returns a raw 401 so the database dependency commits the revocation.
+    @router.post("/refresh", response_model=LoginResponse)
     async def refresh(
         response: Response,
         auth_service: Annotated[AuthService, Depends(get_auth_service)],
@@ -124,7 +121,7 @@ def create_auth_router(session_cookies: SessionCookies) -> APIRouter:
         response: Response,
         auth_service: Annotated[AuthService, Depends(get_auth_service)],
         refresh_token: str | None = Cookie(default=None),
-    ):
+    ) -> None:
         if refresh_token:
             try:
                 await auth_service.logout(refresh_token)
@@ -133,7 +130,7 @@ def create_auth_router(session_cookies: SessionCookies) -> APIRouter:
 
         session_cookies.clear(response)
 
-    @router.post("/reset-password", response_model=ResetPasswordResponse)
+    @router.post("/reset-password")
     async def reset_password(
         body: ResetUserPasswordRequest,
         auth_service: Annotated[AuthService, Depends(get_auth_service)],
@@ -141,7 +138,7 @@ def create_auth_router(session_cookies: SessionCookies) -> APIRouter:
         await auth_service.initiate_password_reset(email=body.email)
         return ResetPasswordResponse()
 
-    @router.post("/reset-password/confirm", response_model=ConfirmResetPasswordResponse)
+    @router.post("/reset-password/confirm")
     async def confirm_reset_password(
         auth_service: Annotated[AuthService, Depends(get_auth_service)],
         body: ConfirmResetUserPasswordRequest,
@@ -156,15 +153,16 @@ def create_auth_router(session_cookies: SessionCookies) -> APIRouter:
     async def confirm_email(
         query: Annotated[ResetPasswordQuery, Depends()],
         auth_service: Annotated[AuthService, Depends(get_auth_service)],
-    ):
+    ) -> None:
         await auth_service.confirm_email(token=query.token)
 
-    @router.post("/mfa/enable", response_model=MFAEnableResponse)
+    @router.post("/mfa/enable")
     async def enable_mfa(
         auth_service: Annotated[AuthService, Depends(get_auth_service)],
         user: Annotated[User, Depends(get_current_user)],
-    ):
-        return await auth_service.enable_mfa(user=user)
+    ) -> MFAEnableResponse:
+        setup = await auth_service.enable_mfa(user=user)
+        return MFAEnableResponse.model_validate(setup)
 
     @router.post("/mfa/verify")
     async def verify_mfa(
@@ -181,11 +179,12 @@ def create_auth_router(session_cookies: SessionCookies) -> APIRouter:
             return AuthenticationSuccessResponse()
         return None
 
-    @router.post("/mfa/disable", response_model=MFARequiredResponse)
+    @router.post("/mfa/disable")
     async def disable_mfa(
         auth_service: Annotated[AuthService, Depends(get_auth_service)],
         user: Annotated[User, Depends(get_current_user)],
-    ):
-        return await auth_service.disable_mfa(user)
+    ) -> MFARequiredResponse:
+        challenge = await auth_service.disable_mfa(user)
+        return MFARequiredResponse.model_validate(challenge)
 
     return router

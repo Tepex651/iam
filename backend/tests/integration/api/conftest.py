@@ -245,12 +245,12 @@ def issue_challenge(api_app, session_factory):
 
 @pytest.fixture
 def account_factory(api_app, user_payload_factory, session_factory, created_account_ids):
-    async def create_account(*, role="user", active=True, email_confirmed=True) -> User:
+    async def create_account(*, role: Roles = Roles.USER, active=True, email_confirmed=True) -> User:
         payload = CreateUserRequest.model_validate(user_payload_factory())
         async with session_factory.begin() as session:
             user_service = get_user_service(session, api_app.state.hasher)
             user = await user_service.create_user(
-                CreateUserData(payload.username, payload.email, payload.password, role=Roles(role))
+                CreateUserData(payload.username, payload.email, payload.password, role=role)
             )
             created_account_ids.add(user.id)
             if email_confirmed:
@@ -265,11 +265,10 @@ def account_factory(api_app, user_payload_factory, session_factory, created_acco
 
 @pytest.fixture
 def access_token_factory(test_settings):
-    def create_access_token(account, *, is_admin=False, ttl=timedelta(minutes=5), signing_key=None, **claims):
+    def create_access_token(account, *, ttl=timedelta(minutes=5), signing_key=None, **claims):
         now = datetime.now(UTC)
         payload = {
             "sub": str(account.id),
-            "is_admin": is_admin,
             "iat": int(now.timestamp()),
             "exp": int((now + ttl).timestamp()),
             "aud": "iam",

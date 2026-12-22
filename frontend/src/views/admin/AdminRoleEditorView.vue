@@ -25,15 +25,6 @@ const creatingPermission = ref(false)
 const saving = ref(false)
 const saveError = ref('')
 const fieldErrors = ref<Partial<Record<'name' | 'description', string>>>({})
-const editable = computed(() => !props.roleId || role.value?.editable === true)
-const title = computed(() => !props.roleId ? 'Create role' : editable.value ? 'Edit role' : 'Role details')
-const sortedSelection = computed(() => [...selected.value].sort())
-const dirty = computed(() =>
-  name.value !== (role.value?.name ?? '')
-  || description.value !== (role.value?.description ?? '')
-  || sortedSelection.value.join('\0') !== [...(role.value?.permissions ?? [])].sort().join('\0'),
-)
-
 function fillDraft(value?: Role) {
   role.value = value
   name.value = value?.name ?? ''
@@ -57,14 +48,21 @@ watch([() => props.roleId, () => props.sessionError, roleRevision], async ([id, 
   }
 }, { immediate: true })
 
-const catalogue = useAccessPage(
+const { page, limit, offset, loading, error, result, reload } = useAccessPage(
   (limit, offset, signal) => {
-    if (props.sessionError || !editable.value) return
+    if (props.sessionError || (props.roleId && !role.value)) return
     return listPermissions({ limit, offset, signal, search: search.value.trim() })
   },
   'Unable to load permissions.',
 )
-const { page, limit, offset, loading, error, result, reload } = catalogue
+const title = computed(() => props.roleId ? 'Edit role' : 'Create role')
+const sortedSelection = computed(() => [...selected.value].sort())
+const dirty = computed(() =>
+  name.value !== (role.value?.name ?? '')
+  || description.value !== (role.value?.description ?? '')
+  || sortedSelection.value.join('\0') !== [...(role.value?.permissions ?? [])].sort().join('\0'),
+)
+
 const groups = computed(() => {
   const items = new Map<string, Permission[]>()
   for (const permission of result.value.data) {
@@ -101,7 +99,7 @@ function closePermission(permission?: Permission) {
 }
 
 async function submit() {
-  if (saving.value || !editable.value) return
+  if (saving.value) return
   const roleName = name.value.trim()
   saveError.value = ''
   fieldErrors.value = {}
@@ -149,33 +147,32 @@ async function submit() {
       <div class="admin-panel role-fields">
         <div class="form-field">
           <label for="role-name">Role name</label>
-          <input id="role-name" v-model="name" required maxlength="50" :readonly="!editable" :disabled="saving"
+          <input id="role-name" v-model="name" required maxlength="50" :disabled="saving"
             :aria-invalid="Boolean(fieldErrors.name)" :aria-describedby="fieldErrors.name ? 'role-name-error' : undefined"
             @input="fieldErrors.name = undefined">
           <p v-if="fieldErrors.name" id="role-name-error" class="text-error">{{ fieldErrors.name }}</p>
         </div>
         <div class="form-field">
           <label for="role-description">Description <span class="secondary">(optional)</span></label>
-          <input id="role-description" v-model="description" maxlength="255" :readonly="!editable" :disabled="saving"
+          <input id="role-description" v-model="description" maxlength="255" :disabled="saving"
             :aria-invalid="Boolean(fieldErrors.description)"
             :aria-describedby="fieldErrors.description ? 'role-description-error' : undefined"
             @input="fieldErrors.description = undefined">
           <p v-if="fieldErrors.description" id="role-description-error" class="text-error">{{ fieldErrors.description }}</p>
         </div>
-        <p v-if="!editable" class="secondary">Built-in roles are read-only.</p>
       </div>
 
       <section class="role-permissions" aria-labelledby="role-permissions-title">
         <h2 id="role-permissions-title">Permissions</h2>
-        <div v-if="editable" class="permission-controls">
+        <div class="permission-controls">
           <div class="form-field search-field">
             <input v-model="search" type="search" maxlength="255" aria-label="Search permissions" placeholder="Search permissions…">
           </div>
           <button class="button" type="button" :disabled="saving" @click="creatingPermission = true">Create permission</button>
         </div>
 
-        <div class="admin-panel permission-panel" :class="{ 'is-read-only': !editable }">
-          <div v-if="editable" class="choices">
+        <div class="admin-panel permission-panel">
+          <div class="choices">
             <AdminFeedback v-if="error" state="error" :message="error">
               <template #actions><button class="button" type="button" @click="reload">Retry</button></template>
             </AdminFeedback>
@@ -204,17 +201,17 @@ async function submit() {
             </template>
           </div>
           <div class="selection">
-            <h3 v-if="editable">Selected ({{ selected.length }})</h3>
+            <h3>Selected ({{ selected.length }})</h3>
             <ul v-if="selected.length">
               <li v-for="code in sortedSelection" :key="code">{{ code }}</li>
             </ul>
-            <p v-else class="secondary">{{ editable ? 'No permissions selected.' : 'No permissions assigned to this role.' }}</p>
+            <p v-else class="secondary">No permissions selected.</p>
           </div>
         </div>
       </section>
 
       <p v-if="saveError" class="text-error save-error" role="alert">{{ saveError }}</p>
-      <div v-if="editable" class="form-actions">
+      <div class="form-actions">
         <button class="button" type="button" :disabled="saving" @click="router.push(rolesLocation)">Cancel</button>
         <button class="button button--primary" type="submit" :disabled="saving">
           {{ saving ? 'Saving…' : roleId ? 'Save changes' : 'Create role' }}
@@ -286,18 +283,9 @@ summary {
   overflow-wrap: anywhere;
 }
 
-.permission-panel.is-read-only {
-  display: block;
-}
-
 .selection {
   border-inline-start: 1px solid var(--color-border);
   background: var(--color-background-soft);
-}
-
-.is-read-only .selection {
-  border: none;
-  background: var(--color-surface);
 }
 
 .selection :is(ul, p) {

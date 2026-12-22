@@ -1,17 +1,24 @@
-from fastapi import APIRouter, Request, status
-from fastapi.responses import JSONResponse
+from typing import Literal
+
+from fastapi import APIRouter, Request, Response, status
+from pydantic import BaseModel
 
 router = APIRouter(prefix="/health", include_in_schema=False)
 
 
+class HealthResponse(BaseModel):
+    status: Literal["ok", "ready", "not_ready"]
+
+
 @router.get("/live")
-async def live() -> dict[str, str]:
-    return {"status": "ok"}
+async def live() -> HealthResponse:
+    return HealthResponse(status="ok")
 
 
 @router.get("/ready")
-async def ready(request: Request) -> JSONResponse:
+async def ready(request: Request, response: Response) -> HealthResponse:
     if request.app.state.ready:
-        return JSONResponse({"status": "ready"})
+        return HealthResponse(status="ready")
 
-    return JSONResponse({"status": "not_ready"}, status_code=status.HTTP_503_SERVICE_UNAVAILABLE)
+    response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    return HealthResponse(status="not_ready")

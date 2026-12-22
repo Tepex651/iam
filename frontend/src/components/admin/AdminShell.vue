@@ -81,13 +81,13 @@ async function signOut() {
     <a class="skip-link" href="#admin-content" @click.prevent="content?.focus()">Skip to content</a>
     <aside class="admin-sidebar">
       <div class="admin-brand">IAM Console</div>
-      <AdminNavigation v-if="profile?.is_admin" />
+      <AdminNavigation v-if="profile" />
     </aside>
 
     <div class="admin-workspace">
       <header class="admin-toolbar">
         <button
-          v-if="profile?.is_admin"
+          v-if="profile"
           class="button drawer-trigger"
           aria-controls="admin-drawer"
           :aria-expanded="drawerOpen"
@@ -123,7 +123,7 @@ async function signOut() {
     </div>
 
     <dialog
-      v-if="profile?.is_admin"
+      v-if="profile"
       id="admin-drawer"
       ref="drawer"
       class="admin-drawer"

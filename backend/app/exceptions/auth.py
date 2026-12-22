@@ -19,6 +19,12 @@ class AccountDisabled(AuthException):
     message = "User account is disabled"
 
 
+class EmailNotVerified(AuthException):
+    error_type = "email_not_verified"
+    http_status = http_status.HTTP_403_FORBIDDEN
+    message = "Email not verified. Please verify your email first."
+
+
 class PasswordResetDeliveryFailed(Exception):
     """Trigger rollback before returning the generic password reset response."""
 

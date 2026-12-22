@@ -20,12 +20,12 @@
     let providersRequest: AbortController | undefined
     const loginAttribute = computed(() => providers.value.find(item => item.id === providerId.value)?.login_attribute ?? 'mail')
     const loginLabels = { mail: 'Email', uid: 'Username', userPrincipalName: 'User principal name', sAMAccountName: 'Username' }
-    const challengeToken = ref(route.redirectedFrom?.meta.refreshChallenge ?? null)
+    const challengeToken = ref(route.meta.refreshChallenge ?? route.redirectedFrom?.meta.refreshChallenge ?? null)
     const code = ref('')
     const codeInput = ref<HTMLInputElement | null>(null)
 
     const isLoading = ref(false)
-    const errorMessage = ref('')
+    const errorMessage = ref(route.meta.signInError ?? route.redirectedFrom?.meta.signInError ?? '')
 
     onMounted(() => {
         codeInput.value?.focus()
@@ -97,7 +97,7 @@
 
             challengeToken.value = null
             code.value = ''
-            const destination = route.redirectedFrom
+            const destination = route.meta.signInDestination ?? route.redirectedFrom
             await router.replace(destination?.meta.requiresAuth
                 ? { path: destination.path, query: destination.query, hash: destination.hash }
                 : '/me')

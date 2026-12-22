@@ -10,6 +10,7 @@ from tests.database import delete_test_users
 
 from app.api.dependencies.service import get_identity_service, get_user_service
 from app.clients.ldap_connector import LDAPConnector
+from app.constants import Roles
 from app.containers.enums import ProviderProtocol
 from app.containers.identity import ExternalPrincipal
 from app.containers.provider_config import OIDCConfig
@@ -78,7 +79,6 @@ async def test_ldap_sign_in_provisions_once_and_uses_common_mfa(
 
     profile = (await api_client.get("/api/v1/users/me")).json()
     assert profile["email"] == email
-    assert profile["is_admin"] is False
     async with session_factory() as session:
         link = await session.get(ExternalIdentity, (provider_id, subject))
         assert link is not None
@@ -122,7 +122,7 @@ async def test_ldap_sign_in_provisions_once_and_uses_common_mfa(
 async def test_ldap_email_match_does_not_link_existing_iam_account(
     api_client, ldap_provider, account_factory, session_factory, mocker
 ):
-    admin = await account_factory(role="admin")
+    admin = await account_factory(role=Roles.ADMIN)
     subject = str(uuid4())
     provider_id, _ = ldap_provider
     mocker.patch.object(

@@ -65,9 +65,7 @@ class AuthService:
         return user
 
     async def _complete_refresh(self, user: User, refresh_token_id: UUID) -> AuthTokens:
-        tokens = await self.token_service.rotate_tokens(
-            refresh_token_id=refresh_token_id, user_id=user.id, is_admin=user.is_admin
-        )
+        tokens = await self.token_service.rotate_tokens(refresh_token_id=refresh_token_id, user_id=user.id)
         self.logger.info("Token refreshed", user_id=user.id)
 
         return tokens
@@ -139,7 +137,7 @@ class AuthService:
         await self.challenge_service.consume_all_for_user(user_id=user.id)
         await self.token_service.revoke_all_tokens_for_user(user_id=user.id)
 
-        return await self.token_service.issue_tokens(user_id=user.id, is_admin=user.is_admin)
+        return await self.token_service.issue_tokens(user_id=user.id)
 
     async def initiate_password_reset(self, email: str) -> None:
         try:

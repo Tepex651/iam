@@ -45,6 +45,7 @@ export class ApiError extends Error {
 }
 
 export function getErrorMessage(error: unknown, fallback: string): string {
+    if (isAccessDenied(error)) return 'You do not have access to this operation.'
     return error instanceof Error && error.message ? error.message : fallback
 }
 
@@ -67,7 +68,59 @@ export function formErrors<Field extends string>(error: unknown, fields: readonl
     return { fields: fieldErrors, message: formMessages.join(' ') }
 }
 
-export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+export function isInvalidSession(error: unknown): boolean {
+    return error instanceof ApiError && error.status === 401 && error.code === 'invalid_session'
+}
+
+export function isAccountUnavailable(error: unknown): boolean {
+    return error instanceof ApiError && error.status === 403
+        && (error.code === 'account_disabled' || error.code === 'email_not_verified')
+}
+
+export function isAccessDenied(error: unknown): boolean {
+    return error instanceof ApiError && error.status === 403 && error.code === 'forbidden'
+}
+
+type AccessRecovery = (error: unknown, canRefresh: boolean, signal?: AbortSignal | null) => Promise<boolean>
+let recoverAccess: AccessRecovery | undefined
+
+export function setAccessRecovery(handler: AccessRecovery) {
+    recoverAccess = handler
+}
+
+export async function withAccessRecovery<T>(
+    operation: () => Promise<T>,
+    retryRead: boolean,
+    signal?: AbortSignal | null,
+): Promise<T> {
+    try {
+        return await operation()
+    } catch (error) {
+        signal?.throwIfAborted()
+        if (!recoverAccess || (!isInvalidSession(error) && !isAccountUnavailable(error))) throw error
+        if (!await recoverAccess(error, true, signal)) throw error
+        signal?.throwIfAborted()
+        if (!retryRead) throw new Error('Session restored. Review and submit the change again.')
+        try {
+            return await operation()
+        } catch (retryError) {
+            if (!signal?.aborted && (isInvalidSession(retryError) || isAccountUnavailable(retryError))) {
+                await recoverAccess(retryError, false, signal)
+            }
+            throw retryError
+        }
+    }
+}
+
+export function request<T>(
+    path: string,
+    { recoverSession = !path.startsWith('/auth/'), ...options }: RequestInit & { recoverSession?: boolean } = {},
+): Promise<T> {
+    const send = () => sendRequest<T>(path, options)
+    return recoverSession ? withAccessRecovery(send, !options.method || options.method === 'GET', options.signal) : send()
+}
+
+async function sendRequest<T>(path: string, options: RequestInit): Promise<T> {
     const { signal } = options
     signal?.throwIfAborted()
     let response: Response
@@ -111,12 +164,13 @@ export async function mutate<T>(
     path: string,
     method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     data?: object,
+    recoverSession?: boolean,
 ): Promise<T> {
     const body = data === undefined ? undefined : JSON.stringify(data)
     function send(token: string) {
         const headers = new Headers({ 'X-CSRF-Token': token })
         if (body !== undefined) headers.set('Content-Type', 'application/json')
-        return request<T>(path, { method, headers, body })
+        return request<T>(path, { method, headers, body, recoverSession })
     }
 
     const submitted = getCsrfToken()

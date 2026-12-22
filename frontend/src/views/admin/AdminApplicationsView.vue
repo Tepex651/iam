@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { listApplications, type ApplicationSummary } from '@/api/applications'
-import { getErrorMessage, type ListResponse } from '@/api/client'
+import { getErrorMessage, isAccessDenied, type ListResponse } from '@/api/client'
 import AdminPageHeading from '@/components/admin/AdminPageHeading.vue'
 import AdminPagination from '@/components/admin/AdminPagination.vue'
 import AdminStatusBadge from '@/components/admin/AdminStatusBadge.vue'
@@ -69,7 +69,13 @@ watch([page, () => props.sessionError, reload], async ([number, sessionError], _
     const result = await listApplications(pageSize, (number - 1) * pageSize, signal)
     if (!signal.aborted) loaded.value = { ...result, page: number }
   } catch (cause) {
-    if (!signal.aborted) error.value = getErrorMessage(cause, 'Unable to load applications.')
+    if (!signal.aborted) {
+      if (isAccessDenied(cause)) {
+        loaded.value = undefined
+        creating.value = false
+      }
+      error.value = getErrorMessage(cause, 'Unable to load applications.')
+    }
   } finally {
     if (!signal.aborted) loading.value = false
   }

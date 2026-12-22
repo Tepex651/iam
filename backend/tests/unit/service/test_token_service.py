@@ -34,19 +34,18 @@ def token_service(token_repository) -> TokenService:
 # TEST ACCESS TOKENS
 def test_issue_access_token_and_verify(token_service: TokenService):
     user_id = uuid4()
-    is_admin = False
-    token = token_service.issue_access_token(user_id=user_id, is_admin=is_admin)
+    token = token_service.issue_access_token(user_id=user_id)
     assert token.value is not None
     assert token.expires_in == TEST_ACCESS_TOKEN_TTL.seconds
 
     token_data = token_service.verify_access_token(token=token.value)
     assert token_data["sub"] == str(user_id)
-    assert token_data["is_admin"] == is_admin
+    assert set(token_data) == {"sub", "iat", "exp", "aud", "iss"}
 
 
 def test_expired_access_token_is_rejected_without_logging_it(token_service: TokenService):
     token_service.access_token_ttl = timedelta(seconds=-1)
-    token = token_service.issue_access_token(user_id=uuid4(), is_admin=False)
+    token = token_service.issue_access_token(user_id=uuid4())
 
     with capture_logs() as logs, pytest.raises(TokenExpired):
         token_service.verify_access_token(token=token.value)
@@ -55,7 +54,7 @@ def test_expired_access_token_is_rejected_without_logging_it(token_service: Toke
 
 
 def test_wrong_signature_is_rejected_without_logging_access_token(token_service: TokenService):
-    header, payload, signature = token_service.issue_access_token(user_id=uuid4(), is_admin=False).value.split(".")
+    header, payload, signature = token_service.issue_access_token(user_id=uuid4()).value.split(".")
     changed_character = "A" if signature[0] != "A" else "B"
     token = f"{header}.{payload}.{changed_character}{signature[1:]}"
 

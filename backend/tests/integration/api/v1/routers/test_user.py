@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import select
 
+from app.constants import Roles
 from app.db.models.permission import Permission
 from app.repository.role_permission import RolePermissionRepository
 from app.service.user_service import UserService
@@ -15,6 +16,7 @@ pytestmark = [pytest.mark.postgres, pytest.mark.asyncio(loop_scope="session")]
 ADMIN_OPERATIONS = [
     pytest.param("GET", "/api/v1/users", None, id="list"),
     pytest.param("GET", "/api/v1/users/{target}", None, id="get"),
+    pytest.param("GET", "/api/v1/users/assignable-roles", None, id="assignable-roles"),
     pytest.param("PATCH", "/api/v1/users/{target}/role", {"role": "admin"}, id="role"),
     pytest.param("PATCH", "/api/v1/users/{target}/active", {"active": False}, id="active"),
     pytest.param("GET", "/api/v1/permissions", None, id="permissions"),
@@ -53,14 +55,14 @@ async def test_administrative_access_matrix(
 ):
     target = await account_factory()
     actor = await account_factory(
-        role="user" if state == "user" else "admin",
+        role=Roles.USER if state == "user" else Roles.ADMIN,
         active=state != "disabled",
         email_confirmed=state != "unverified",
     )
     if state == "deleted":
         await delete_account(actor)
     if state != "missing":
-        options: dict[str, bool | str | timedelta | None] = {"is_admin": state != "user"}
+        options: dict[str, bool | str | timedelta | None] = {}
         if state == "wrong-signature":
             options["signing_key"] = "different-signing-key-for-admin-tests"
         elif state == "expired":
@@ -88,11 +90,11 @@ async def test_administrative_access_matrix(
 
 
 async def test_admin_can_read_another_user(api_client, account_factory, access_token_factory, account_state):
-    admin = await account_factory(role="admin")
+    admin = await account_factory(role=Roles.ADMIN)
     target = await account_factory(active=False)
     last_login = datetime(2026, 1, 2, 3, 4, tzinfo=UTC)
     await account_state(target, last_login_at=last_login)
-    api_client.cookies.set("access_token", access_token_factory(admin, is_admin=True))
+    api_client.cookies.set("access_token", access_token_factory(admin))
     response = await api_client.get(f"/api/v1/users/{target.id}")
     assert response.status_code == 200
     user = response.json()
@@ -105,9 +107,19 @@ async def test_admin_can_read_another_user(api_client, account_factory, access_t
     assert "secret" not in user
 
 
+async def test_admin_gets_assignable_roles(api_client, account_factory, access_token_factory):
+    admin = await account_factory(role=Roles.ADMIN)
+    api_client.cookies.set("access_token", access_token_factory(admin))
+
+    response = await api_client.get("/api/v1/users/assignable-roles")
+
+    assert response.status_code == 200
+    assert response.json() == ["admin", "admin_viewer", "user"]
+
+
 async def test_admin_list_paginates_and_counts_users(api_client, account_factory, access_token_factory):
-    admin = await account_factory(role="admin")
-    api_client.cookies.set("access_token", access_token_factory(admin, is_admin=True))
+    admin = await account_factory(role=Roles.ADMIN)
+    api_client.cookies.set("access_token", access_token_factory(admin))
     before = await api_client.get("/api/v1/users", params={"limit": 1})
     assert before.status_code == 200, before.text
     await account_factory()
@@ -129,9 +141,9 @@ async def test_admin_list_paginates_and_counts_users(api_client, account_factory
 
 @pytest.mark.parametrize("operation", ["role", "active"])
 async def test_admin_changes_target_and_gets_updated_user(api_client, account_factory, access_token_factory, operation):
-    admin = await account_factory(role="admin")
+    admin = await account_factory(role=Roles.ADMIN)
     target = await account_factory()
-    api_client.cookies.set("access_token", access_token_factory(admin, is_admin=True))
+    api_client.cookies.set("access_token", access_token_factory(admin))
     body = {"role": "admin"} if operation == "role" else {"active": False}
     response = await api_client.patch(f"/api/v1/users/{target.id}/{operation}", json=body)
     assert response.status_code == 200, response.text
@@ -155,8 +167,8 @@ async def test_admin_changes_target_and_gets_updated_user(api_client, account_fa
 async def test_admin_gets_not_found_for_unknown_user(
     api_client, account_factory, access_token_factory, method, suffix, body
 ):
-    admin = await account_factory(role="admin")
-    api_client.cookies.set("access_token", access_token_factory(admin, is_admin=True))
+    admin = await account_factory(role=Roles.ADMIN)
+    api_client.cookies.set("access_token", access_token_factory(admin))
     response = await api_client.request(method, f"/api/v1/users/{uuid4()}{suffix}", json=body)
     assert response.status_code == 404
     assert response.json()["error"] == "user_not_found"
@@ -165,16 +177,16 @@ async def test_admin_gets_not_found_for_unknown_user(
 async def test_admin_role_removal_applies_to_existing_jwt(
     api_client, account_factory, access_token_factory, account_state
 ):
-    admin = await account_factory(role="admin")
+    admin = await account_factory(role=Roles.ADMIN)
     target = await account_factory()
-    api_client.cookies.set("access_token", access_token_factory(admin, is_admin=True))
+    api_client.cookies.set("access_token", access_token_factory(admin))
     assert (await api_client.get(f"/api/v1/users/{target.id}")).status_code == 200
     await account_state(admin, role="user")
     assert (await api_client.get(f"/api/v1/users/{target.id}")).status_code == 403
 
 
-async def test_current_admin_role_overrides_old_nonadmin_claim(api_client, account_factory, access_token_factory):
-    admin = await account_factory(role="admin")
+async def test_current_permissions_override_false_legacy_admin_claim(api_client, account_factory, access_token_factory):
+    admin = await account_factory(role=Roles.ADMIN)
     api_client.cookies.set("access_token", access_token_factory(admin, is_admin=False))
     assert (await api_client.get(f"/api/v1/users/{admin.id}")).status_code == 200
 
@@ -190,8 +202,8 @@ async def test_user_cannot_promote_self(api_client, account_factory, access_toke
 
 @pytest.mark.parametrize("query", [{"limit": 0}, {"offset": -1}, {"sort_order": "invalid"}])
 async def test_admin_list_rejects_invalid_pagination(api_client, account_factory, access_token_factory, query):
-    admin = await account_factory(role="admin")
-    api_client.cookies.set("access_token", access_token_factory(admin, is_admin=True))
+    admin = await account_factory(role=Roles.ADMIN)
+    api_client.cookies.set("access_token", access_token_factory(admin))
     assert (await api_client.get("/api/v1/users", params=query)).status_code == 422
 
 

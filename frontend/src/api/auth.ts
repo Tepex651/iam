@@ -1,4 +1,4 @@
-import { mutate, request, type ListResponse } from './client'
+import { mutate, request, withAccessRecovery, type ListResponse } from './client'
 import type { LDAPLoginAttribute, ProviderProtocol } from './identityProviders'
 
 const AUTH = '/auth'
@@ -11,7 +11,6 @@ export interface UserProfile {
     email: string
     created_at: string
     last_login_at: string | null
-    is_admin: boolean
 }
 
 interface MessageResponse {
@@ -56,14 +55,14 @@ export function verifyMfa(challengeToken: string, code: string) {
 }
 
 export function getMe(signal?: AbortSignal) {
-    return request<UserProfile>(ME, { signal })
+    return request<UserProfile>(ME, { signal, recoverSession: false })
 }
 
 export function changePassword(currentPassword: string, newPassword: string) {
-    return withSessionLock(() => post<MessageResponse>(`${ME}/password`, {
+    return withAccessRecovery(() => withSessionLock(() => mutate<MessageResponse>(`${ME}/password`, 'POST', {
         old_password: currentPassword,
         new_password: newPassword,
-    }))
+    }, false)), false)
 }
 
 export function refreshSession() {

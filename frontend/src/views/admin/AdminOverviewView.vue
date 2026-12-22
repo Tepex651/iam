@@ -11,16 +11,21 @@ const route = useRoute()
 const router = useRouter()
 const retrying = ref(false)
 
-const quickActions = [
+const actions = [
   {
     route: 'admin-users',
     title: 'Users',
     description: 'Review accounts, assigned roles, and last sign-in.',
   },
   {
+    route: 'admin-applications',
+    title: 'Applications',
+    description: 'View registered applications and their status.',
+  },
+  {
     route: 'identity-providers',
     title: 'Identity providers',
-    description: 'View and configure identity providers, including LDAP directories.',
+    description: 'View identity providers, including LDAP directories.',
   },
 ] as const
 
@@ -50,7 +55,7 @@ async function retry() {
     <section v-else class="overview-panel admin-panel" aria-labelledby="quick-actions-title">
       <h2 id="quick-actions-title">Quick actions</h2>
       <ul>
-        <li v-for="action in quickActions" :key="action.route">
+        <li v-for="action in actions" :key="action.route">
           <RouterLink class="quick-action" :to="{ name: action.route }">
             <span class="action-copy">
               <span class="action-title">{{ action.title }}</span>

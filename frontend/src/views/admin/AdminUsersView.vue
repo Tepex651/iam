@@ -5,7 +5,7 @@
     import {
         adminUserSortFields, listAdminUsers, type AdminUser, type AdminUserSortField, type SortOrder,
     } from '@/api/adminUsers'
-    import { getErrorMessage, type ListResponse } from '@/api/client'
+    import { getErrorMessage, isAccessDenied, type ListResponse } from '@/api/client'
     import AdminPageHeading from '@/components/admin/AdminPageHeading.vue'
     import AdminPagination from '@/components/admin/AdminPagination.vue'
     import AdminStatusBadge from '@/components/admin/AdminStatusBadge.vue'
@@ -112,7 +112,10 @@
                 }, signal)
                 if (!signal.aborted) loaded.value = { ...result, page: pageNumber, sortBy: field, sortOrder: order }
             } catch (cause) {
-                if (!signal.aborted) error.value = getErrorMessage(cause, 'Unable to load users.')
+                if (!signal.aborted) {
+                    if (isAccessDenied(cause)) loaded.value = null
+                    error.value = getErrorMessage(cause, 'Unable to load users.')
+                }
             } finally {
                 if (!signal.aborted) loading.value = false
             }

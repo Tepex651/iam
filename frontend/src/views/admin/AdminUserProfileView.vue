@@ -3,24 +3,24 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import {
-  assignableRoles, getAdminUser, updateAdminUserActive, updateAdminUserRole,
-  type AdminUser, type AssignableRole,
+  getAdminUser, listAssignableRoles, updateAdminUserActive, updateAdminUserRole, type AdminUser,
 } from '@/api/adminUsers'
-import { ApiError, getErrorMessage } from '@/api/client'
+import { getErrorMessage } from '@/api/client'
 import AdminFeedback from '@/components/admin/AdminFeedback.vue'
 import AdminPageHeading from '@/components/admin/AdminPageHeading.vue'
 import AdminStatusBadge from '@/components/admin/AdminStatusBadge.vue'
 
-type AccountChange = { type: 'role'; role: AssignableRole } | { type: 'activity'; active: boolean }
+type AccountChange = { type: 'role'; role: string } | { type: 'activity'; active: boolean }
 
 const props = defineProps<{ userId: string; viewerId?: string; sessionError?: string }>()
 const route = useRoute()
 const router = useRouter()
 const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-const roleLabels: Record<AssignableRole, string> = { admin: 'Administrator', user: 'User' }
-
 const user = ref<AdminUser | null>(null)
-const role = ref<AssignableRole | ''>('')
+const role = ref('')
+const roleOptions = ref<string[]>()
+const roleOptionsLoading = ref(false)
+const roleOptionsError = ref('')
 const loading = ref(true)
 const loadError = ref('')
 const reload = ref(0)
@@ -33,7 +33,7 @@ const actionError = ref('')
 let profileLoad: AbortController | undefined
 
 const ownAccount = computed(() => props.viewerId === props.userId)
-const canChangeRole = computed(() => Boolean(role.value && role.value !== user.value?.role))
+const roleChanged = computed(() => Boolean(role.value && role.value !== user.value?.role))
 const confirmationTitle = computed(() => {
   const action = change.value
   if (action?.type === 'activity') return action.active ? 'Activate account' : 'Deactivate account'
@@ -42,12 +42,9 @@ const confirmationTitle = computed(() => {
 const consequence = computed(() => {
   const action = change.value
   if (!action) return ''
-  if (action.type === 'role') {
-    if (action.role === 'admin') return 'This account will gain access to IAM administration.'
-    return ownAccount.value
-      ? 'You will lose access to IAM administration and return to your own profile.'
-      : 'This account will have the User role and no administrator access.'
-  }
+  if (action.type === 'role') return ownAccount.value
+    ? 'Changing your role may change your access to IAM.'
+    : 'This changes the account’s assigned role.'
   if (action.active) return 'This account will be eligible to sign in again.'
   return ownAccount.value
     ? 'You will lose access to IAM and return to the sign-in page.'
@@ -68,6 +65,9 @@ watch([() => props.userId, () => props.sessionError, reload], async ([id, sessio
   }
   user.value = null
   role.value = ''
+  roleOptions.value = undefined
+  roleOptionsLoading.value = false
+  roleOptionsError.value = ''
   loadError.value = ''
   loading.value = !sessionError
   if (sessionError) return
@@ -76,7 +76,6 @@ watch([() => props.userId, () => props.sessionError, reload], async ([id, sessio
     const result = await getAdminUser(id, signal)
     if (signal.aborted) return
     user.value = result
-    role.value = assignableRoles.find(option => option === result.role) ?? ''
   } catch (error) {
     if (!signal.aborted) loadError.value = getErrorMessage(error, 'Unable to load the user profile.')
   } finally {
@@ -104,8 +103,26 @@ async function confirmChange(action: AccountChange) {
   dialog.value?.showModal()
 }
 
+async function loadRoleOptions() {
+  const target = user.value
+  const signal = profileLoad?.signal
+  if (!target || !signal || signal.aborted || roleOptionsLoading.value) return
+  roleOptionsLoading.value = true
+  roleOptionsError.value = ''
+  try {
+    const options = await listAssignableRoles(signal)
+    if (signal.aborted) return
+    roleOptions.value = options
+    role.value = options.find(option => option === target.role) ?? ''
+  } catch (error) {
+    if (!signal.aborted) roleOptionsError.value = getErrorMessage(error, 'Unable to load roles.')
+  } finally {
+    if (!signal.aborted) roleOptionsLoading.value = false
+  }
+}
+
 function confirmRole() {
-  if (role.value && canChangeRole.value) void confirmChange({ type: 'role', role: role.value })
+  if (role.value && roleChanged.value) void confirmChange({ type: 'role', role: role.value })
 }
 
 function dismissConfirmation() {
@@ -136,16 +153,7 @@ async function applyChange() {
     }
   } catch (error) {
     if (signal.aborted) return
-    if (error instanceof ApiError && error.code === 'invalid_session') {
-      saving.value = false
-      dialog.value?.close()
-      await retry()
-      if (route.name === 'admin-user-details' && route.params.userId === target.id && route.meta.profile?.is_admin) {
-        notice.value = 'Session restored. Review and confirm the change again.'
-      }
-    } else {
-      actionError.value = getErrorMessage(error, 'Unable to save the account change.')
-    }
+    actionError.value = getErrorMessage(error, 'Unable to save the account change.')
     return
   } finally {
     if (!signal.aborted) saving.value = false
@@ -207,16 +215,23 @@ async function applyChange() {
 
       <section v-if="viewerId" class="admin-panel profile-panel" aria-labelledby="account-access-title">
         <h2 id="account-access-title">Account access</h2>
-        <form class="role-form" @submit.prevent="confirmRole">
+        <form v-if="roleOptions?.length" class="role-form" @submit.prevent="confirmRole">
           <div class="form-field">
             <label for="assigned-role">Role</label>
             <select id="assigned-role" v-model="role" :disabled="saving">
               <option value="" disabled>Choose a role</option>
-              <option v-for="option in assignableRoles" :key="option" :value="option">{{ roleLabels[option] }}</option>
+              <option v-for="option in roleOptions" :key="option" :value="option">{{ option }}</option>
             </select>
           </div>
-          <button class="button button--primary" type="submit" :disabled="saving || !canChangeRole">Change role</button>
+          <button class="button button--primary" type="submit" :disabled="saving || !roleChanged">Change role</button>
         </form>
+        <template v-else>
+          <p v-if="roleOptions" class="secondary">No roles available to assign.</p>
+          <button v-else class="button" type="button" :disabled="roleOptionsLoading || saving" @click="loadRoleOptions">
+            {{ roleOptionsLoading ? 'Loading roles…' : 'Change role' }}
+          </button>
+          <p v-if="roleOptionsError" class="text-error" role="alert">{{ roleOptionsError }}</p>
+        </template>
         <div class="activity-action">
           <button
             class="button"
@@ -242,7 +257,7 @@ async function applyChange() {
         <h2 id="account-confirm-title">{{ confirmationTitle }}</h2>
         <div id="account-confirm-description">
           <p><strong>{{ user.username }}</strong> ({{ user.email }})</p>
-          <p v-if="change.type === 'role'">New role: {{ roleLabels[change.role] }}</p>
+          <p v-if="change.type === 'role'">New role: {{ change.role }}</p>
           <p>{{ consequence }}</p>
         </div>
         <p v-if="actionError" class="text-error" role="alert">{{ actionError }}</p>

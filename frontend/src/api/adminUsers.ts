@@ -1,9 +1,7 @@
-import type { UserProfile } from './auth'
+import type { UserProfile as UserResponse } from './auth'
 import { mutate, request, type ListResponse } from './client'
 
 const USERS = '/users'
-
-type UserResponse = Omit<UserProfile, 'is_admin'>
 
 export interface AdminUser extends UserResponse {
     active: boolean
@@ -13,8 +11,6 @@ export interface AdminUser extends UserResponse {
 export const adminUserSortFields = ['email', 'active', 'last_login_at', 'created_at'] as const
 export type AdminUserSortField = (typeof adminUserSortFields)[number]
 export type SortOrder = 'asc' | 'desc'
-export const assignableRoles = ['admin', 'user'] as const
-export type AssignableRole = (typeof assignableRoles)[number]
 
 interface UserListQuery {
     offset: number
@@ -37,7 +33,11 @@ export function getAdminUser(id: string, signal?: AbortSignal) {
     return request<AdminUser>(`${USERS}/${encodeURIComponent(id)}`, { signal })
 }
 
-export function updateAdminUserRole(id: string, role: AssignableRole) {
+export function listAssignableRoles(signal?: AbortSignal) {
+    return request<string[]>(`${USERS}/assignable-roles`, { signal })
+}
+
+export function updateAdminUserRole(id: string, role: string) {
     return mutate<UserResponse>(`${USERS}/${encodeURIComponent(id)}/role`, 'PATCH', { role })
 }
 

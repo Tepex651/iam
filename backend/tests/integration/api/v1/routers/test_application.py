@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import select
 
+from app.constants import Roles
 from app.db.models.application import Application
 from app.db.models.permission import Permission
 from app.repository.role_permission import RolePermissionRepository
@@ -32,7 +33,7 @@ def application_factory(session_factory):
 @pytest.fixture
 def admin_session(api_client, account_factory, access_token_factory):
     async def sign_in():
-        account = await account_factory(role="admin")
+        account = await account_factory(role=Roles.ADMIN)
         api_client.cookies.set("access_token", access_token_factory(account))
 
     return sign_in
@@ -94,7 +95,7 @@ async def test_list_applications_validates_pagination(api_client, admin_session,
     assert (await api_client.get(APPLICATIONS, params=params)).status_code == 422
 
 
-@pytest.mark.parametrize("role", ["user", "admin"])
+@pytest.mark.parametrize("role", [Roles.USER, Roles.ADMIN])
 async def test_application_endpoints_use_current_read_permission(
     api_client, application_factory, account_factory, access_token_factory, session_factory, role
 ):
@@ -104,10 +105,10 @@ async def test_application_endpoints_use_current_read_permission(
         assert (await api_client.get(route)).status_code == 401
 
     account = await account_factory(role=role)
-    token = access_token_factory(account, is_admin=True)
+    token = access_token_factory(account)
     api_client.cookies.set("access_token", token)
     for route in routes:
-        expected = 200 if role == "admin" else 403
+        expected = 200 if role == Roles.ADMIN else 403
         assert (await api_client.get(route)).status_code == expected
 
     async with session_factory.begin() as session:
@@ -116,7 +117,7 @@ async def test_application_endpoints_use_current_read_permission(
                 select(Permission.id).where(Permission.resource == "application", Permission.action == "read")
             )
         ).one()
-        if role == "user":
+        if role == Roles.USER:
             await RolePermissionRepository(session).grant(account.role_id, read_id)
 
     for route in routes:
@@ -163,7 +164,7 @@ async def test_create_application_issues_secret_once(
     detail = await api_client.get(f"{APPLICATIONS}/{created['client_id']}")
     assert detail.status_code == 200
     assert detail.json() == {key: created[key] for key in ("client_id", "client_name", "enabled", "created_at")} | {
-        "updated_at": created["created_at"]
+        "updated_at": created["created_at"],
     }
 
 
@@ -245,7 +246,7 @@ async def test_application_writes_require_write_permission(
     assert (await api_client.patch(path, json={"enabled": True})).status_code == 401
 
     account = await account_factory()
-    token = access_token_factory(account, is_admin=True)
+    token = access_token_factory(account)
     api_client.cookies.set("access_token", token)
     async with session_factory.begin() as session:
         permissions = await session.execute(
@@ -334,7 +335,7 @@ async def test_rotate_application_secret_requires_write_permission(
     assert (await api_client.post(path)).status_code == 401
 
     account = await account_factory()
-    token = access_token_factory(account, is_admin=True)
+    token = access_token_factory(account)
     api_client.cookies.set("access_token", token)
     async with session_factory.begin() as session:
         permissions = await session.execute(

@@ -15,10 +15,6 @@ class UserResponse(BaseResponseSchema):
     last_login_at: datetime | None
 
 
-class MeResponse(UserResponse):
-    is_admin: bool
-
-
 class AdminUserResponse(UserResponse):
     active: bool
     role: str | None = Field(default=None, validation_alias=AliasPath("role", "name"))

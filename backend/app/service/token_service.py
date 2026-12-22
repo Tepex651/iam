@@ -105,12 +105,7 @@ class TokenService:
 
     # ---------- ACCESS TOKEN ----------
 
-    def issue_access_token(
-        self,
-        *,
-        user_id: UUID,
-        is_admin: bool,
-    ) -> GeneratedToken:
+    def issue_access_token(self, *, user_id: UUID) -> GeneratedToken:
         """
         Issue JWT access token and return (token, expires_in_seconds)
         """
@@ -120,7 +115,6 @@ class TokenService:
 
         payload = {
             "sub": str(user_id),
-            "is_admin": is_admin,
             "iat": int(now.timestamp()),
             "exp": int(expires_at.timestamp()),
             "aud": "iam",
@@ -183,11 +177,8 @@ class TokenService:
 
     # ---------- PUBLIC FLOWS ----------
 
-    async def issue_tokens(self, user_id: UUID, is_admin: bool, *, family_id: UUID | None = None) -> AuthTokens:
-        access_token = self.issue_access_token(
-            user_id=user_id,
-            is_admin=is_admin,
-        )
+    async def issue_tokens(self, user_id: UUID, *, family_id: UUID | None = None) -> AuthTokens:
+        access_token = self.issue_access_token(user_id=user_id)
 
         refresh_token = await self.issue_refresh_token(user_id=user_id, family_id=family_id)
 
@@ -196,13 +187,13 @@ class TokenService:
             refresh_token=refresh_token,
         )
 
-    async def rotate_tokens(self, *, refresh_token_id: UUID, user_id: UUID, is_admin: bool) -> AuthTokens:
+    async def rotate_tokens(self, *, refresh_token_id: UUID, user_id: UUID) -> AuthTokens:
         await self.token_repository.lock_for_user(user_id)
         family_id = await self.token_repository.rotate_active_by_id(token_id=refresh_token_id, user_id=user_id)
         if family_id is None:
             raise InvalidRefreshToken()
 
-        return await self.issue_tokens(user_id=user_id, is_admin=is_admin, family_id=family_id)
+        return await self.issue_tokens(user_id=user_id, family_id=family_id)
 
     async def revoke_all_tokens_for_user(self, user_id: UUID) -> None:
         """

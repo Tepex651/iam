@@ -6,6 +6,7 @@ from sqlalchemy import delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.api.dependencies.auth import require_permission
+from app.constants import Roles
 from app.db.models.application import Application
 from app.db.models.permission import Permission
 from app.db.models.role import Role
@@ -51,7 +52,7 @@ async def test_registry_rejects_incorrect_hash_length(session_factory, length):
             await session.execute(insert(Application).values(name="Test application", secret_hash=bytes(length)))
 
 
-async def test_registry_permissions_are_seeded_for_admin(session_factory):
+async def test_registry_permissions_are_seeded_for_admin_and_viewer(session_factory):
     async with session_factory() as session:
         permissions = await session.scalars(select(Permission).where(Permission.resource == "application"))
         grants = await session.execute(
@@ -59,7 +60,7 @@ async def test_registry_permissions_are_seeded_for_admin(session_factory):
         )
 
     assert sorted(permission.code for permission in permissions) == ["application:read", "application:write"]
-    assert sorted(grants.all()) == [("admin", "read"), ("admin", "write")]
+    assert sorted(grants.all()) == [("admin", "read"), ("admin", "write"), ("admin_viewer", "read")]
 
 
 @pytest.mark.usefixtures("permission_probe_routes")
@@ -72,12 +73,11 @@ async def test_require_permission_uses_current_user(api_client, account_factory,
         api_client.cookies.set("access_token", "invalid")
     elif state != "anonymous":
         account = await account_factory(
-            role="user" if state == "user" else "admin",
+            role=Roles.USER if state == "user" else Roles.ADMIN,
             active=state != "disabled",
             email_confirmed=state != "unconfirmed",
         )
-        # The JWT flag deliberately disagrees with the stored roles of the active user and admin.
-        api_client.cookies.set("access_token", access_token_factory(account, is_admin=state == "user"))
+        api_client.cookies.set("access_token", access_token_factory(account))
 
     assert (await api_client.get(READ_PROBE)).status_code == expected
     assert (await api_client.get(WRITE_PROBE)).status_code == expected
@@ -87,8 +87,8 @@ async def test_require_permission_uses_current_user(api_client, account_factory,
 async def test_removed_admin_role_is_denied_on_next_request_with_same_token(
     api_client, account_factory, access_token_factory, account_state
 ):
-    account = await account_factory(role="admin")
-    token = access_token_factory(account, is_admin=True)
+    account = await account_factory(role=Roles.ADMIN)
+    token = access_token_factory(account)
     api_client.cookies.set("access_token", token)
     assert (await api_client.get(WRITE_PROBE)).status_code == 204
 

@@ -26,7 +26,3 @@ class User(Base):
     email_confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     last_login_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-    @property
-    def is_admin(self) -> bool:
-        return self.role.name == "admin" if self.role else False

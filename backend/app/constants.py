@@ -2,10 +2,12 @@ from enum import StrEnum
 
 USERNAME_MAX_LENGTH = 50
 USER_EMAIL_MAX_LENGTH = 50
+ACCESS_MANAGE = "access:manage"
 
 
 class Roles(StrEnum):
     ADMIN = "admin"
+    ADMIN_VIEWER = "admin_viewer"
     USER = "user"
 
 

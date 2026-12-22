@@ -1,8 +1,8 @@
 <script setup lang="ts">
-    import { computed, nextTick, onUnmounted, ref, type PropType } from 'vue'
-    import { useRoute, useRouter } from 'vue-router'
+    import { computed, nextTick, ref, type PropType } from 'vue'
+    import { useRouter } from 'vue-router'
     import { changePassword, logout, type UserProfile } from '@/api/auth'
-    import { ApiError, formErrors, getErrorMessage } from '@/api/client'
+    import { formErrors, getErrorMessage } from '@/api/client'
     import AccountLayout from '@/components/AccountLayout.vue'
 
     const props = defineProps({
@@ -11,10 +11,8 @@
     })
 
     const router = useRouter()
-    const route = useRoute()
     const errorMessage = ref('')
     const signingOut = ref(false)
-    let unmounted = false
     const currentPassword = ref('')
     const newPassword = ref('')
     const confirmPassword = ref('')
@@ -58,19 +56,8 @@
         }
 
         changingPassword.value = true
-        const submit = () => changePassword(currentPassword.value, newPassword.value)
         try {
-            let result
-            try {
-                result = await submit()
-            } catch (error) {
-                if (!(error instanceof ApiError) || error.code !== 'invalid_session') throw error
-                if (unmounted) return
-                // Re-enter the guard even when the current URL stays the same.
-                const failure = await router.replace({ path: route.path, query: route.query, hash: route.hash, force: true })
-                if (failure || unmounted || !route.meta.profile) return
-                result = await submit()
-            }
+            const result = await changePassword(currentPassword.value, newPassword.value)
             currentPassword.value = ''
             newPassword.value = ''
             confirmPassword.value = ''
@@ -96,14 +83,12 @@
             signingOut.value = false
         }
     }
-
-    onUnmounted(() => { unmounted = true })
 </script>
 
 <template>
   <AccountLayout>
     <template #actions>
-      <RouterLink v-if="profile?.is_admin" class="administration-link" :to="{ name: 'admin-overview' }">
+      <RouterLink v-if="profile" class="administration-link" :to="{ name: 'admin-overview' }">
         Administration
       </RouterLink>
       <button v-if="profile" class="button" type="button" :disabled="signingOut || changingPassword" @click="signOut">
@@ -122,7 +107,6 @@
             <p class="username">{{ profile.username }}</p>
             <p class="profile-email">{{ profile.email }}</p>
           </div>
-          <span v-if="profile.is_admin" class="admin-badge">Administrator</span>
         </div>
         <dl class="profile-dates">
           <div>
@@ -294,15 +278,6 @@ h1 {
 .password-help {
   color: var(--color-text-muted);
   font-size: var(--font-size-secondary);
-}
-
-.admin-badge {
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-control);
-  background: var(--color-info-background);
-  color: var(--color-info);
-  font-size: var(--font-size-label);
-  font-weight: 600;
 }
 
 .profile-dates {

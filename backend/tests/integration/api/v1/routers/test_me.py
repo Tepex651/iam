@@ -4,15 +4,15 @@ from datetime import timedelta
 from http.cookies import SimpleCookie
 
 import pytest
-
 from tests.settings import DEFAULT_TEST_PASSWORD
 
+from app.constants import Roles
 from app.containers.enums import Environment
 
 pytestmark = [pytest.mark.postgres, pytest.mark.asyncio(loop_scope="session")]
 
 
-@pytest.mark.parametrize("role", ["user", "admin"])
+@pytest.mark.parametrize("role", [Roles.USER, Roles.ADMIN, Roles.ADMIN_VIEWER])
 async def test_profile_uses_cookie_identity_and_filters_secrets(api_client, account_factory, login_account, role):
     account = await account_factory(role=role)
     other = await account_factory()
@@ -26,8 +26,7 @@ async def test_profile_uses_cookie_identity_and_filters_secrets(api_client, acco
     assert response.json()["username"] == account.username
     assert response.json()["created_at"]
     assert response.json()["last_login_at"]
-    assert response.json()["is_admin"] is (role == "admin")
-    assert set(response.json()) == {"id", "email", "username", "created_at", "last_login_at", "is_admin"}
+    assert set(response.json()) == {"id", "email", "username", "created_at", "last_login_at"}
 
 
 @pytest.mark.parametrize(("method", "path"), [("GET", "/api/v1/users/me"), ("POST", "/api/v1/users/me/password")])
@@ -87,7 +86,7 @@ async def test_me_rejects_invalid_sessions(
     if status == 401:
         assert response.json()["error"] == "invalid_session"
     else:
-        assert response.json()["error"] == "forbidden"
+        assert response.json()["error"] == ("account_disabled" if state == "inactive" else "email_not_verified")
     if method == "POST" and state != "deleted":
         # Confirm through HTTP that a rejected password request didn't change
         # credentials. Restore only fixture-arranged account restrictions.

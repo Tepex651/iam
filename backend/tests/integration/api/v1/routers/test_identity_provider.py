@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.serialization import Encoding
 from sqlalchemy import delete
 
 from app.clients.ldap_connector import LDAPConnector
+from app.constants import Roles
 from app.containers.enums import LDAPProfile, ProviderProtocol
 from app.containers.identity import ExternalPrincipal
 from app.db.models.external_identity import ExternalIdentity
@@ -49,8 +50,8 @@ def certificate_pem(*, ca=True):
 
 @pytest_asyncio.fixture(loop_scope="session")
 async def admin(api_client, account_factory, access_token_factory):
-    account = await account_factory(role="admin")
-    api_client.cookies.set("access_token", access_token_factory(account, is_admin=True))
+    account = await account_factory(role=Roles.ADMIN)
+    api_client.cookies.set("access_token", access_token_factory(account))
     return account
 
 
@@ -268,7 +269,7 @@ async def test_ldap_profiles_with_legacy_config_and_linked_accounts(
     assert signed_in.status_code == 200, signed_in.text
     assert connector.await_args.args[0].profile is LDAPProfile.ACTIVE_DIRECTORY
     api_client.cookies.clear()
-    api_client.cookies.set("access_token", access_token_factory(admin, is_admin=True))
+    api_client.cookies.set("access_token", access_token_factory(admin))
 
     blocked = await api_client.put(config_path, json=LDAP_CONFIG | {"profile": "openldap"})
     assert blocked.status_code == 409, blocked.text

@@ -74,7 +74,7 @@ class AuthenticationService:
 
     async def _complete_login(self, user: User) -> AuthTokens:
         await self.user_service.update_last_login_now(user_id=user.id)
-        tokens = await self.token_service.issue_tokens(user_id=user.id, is_admin=user.is_admin)
+        tokens = await self.token_service.issue_tokens(user_id=user.id)
         self.logger.info("User logged in", user_id=user.id)
         return tokens
 

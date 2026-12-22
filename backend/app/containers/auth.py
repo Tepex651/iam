@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from uuid import UUID
 
 from app.containers.mfa import MFAVerificationRequired
 
@@ -8,12 +7,6 @@ from app.containers.mfa import MFAVerificationRequired
 class GeneratedToken:
     value: str
     expires_in: int
-
-
-@dataclass(frozen=True)
-class AuthContext:
-    user_id: UUID
-    is_admin: bool
 
 
 @dataclass

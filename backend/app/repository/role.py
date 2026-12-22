@@ -26,6 +26,10 @@ class RoleRepository(BaseRepository[Role]):
         filters = (Role.name.icontains(search, autoescape=True),) if search else ()
         return await self.list(limit=limit, offset=offset, sort_by=sort_by, sort_order=sort_order, filters=filters)
 
+    async def list_existing_names(self, names: Sequence[str]) -> Sequence[str]:
+        result = await self.session.scalars(select(Role.name).where(Role.name.in_(names)).order_by(Role.name))
+        return result.all()
+
     async def get_by_name(self, name: str) -> Role | None:
         stmt = select(Role).where(Role.name == name)
         result = await self.session.execute(stmt)

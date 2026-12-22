@@ -20,7 +20,6 @@ export interface RoleSettings {
 
 export interface Role extends RoleSettings {
     id: number
-    editable: boolean
 }
 
 interface PageOptions {

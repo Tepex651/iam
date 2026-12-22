@@ -4,6 +4,7 @@ from secrets import compare_digest, token_hex
 
 from fastapi import Request, Response
 
+from app.api.v1.schemas.responses.token import CSRFTokenResponse
 from app.exceptions.auth import InvalidCSRFToken, UntrustedOrigin
 
 CSRF_HEADER = "X-CSRF-Token"
@@ -32,7 +33,7 @@ class BrowserSecurity:
         if not _CSRF_TOKEN.fullmatch(cookie) or not _CSRF_TOKEN.fullmatch(header) or not compare_digest(cookie, header):
             raise InvalidCSRFToken()
 
-    def issue_token(self, request: Request, response: Response) -> dict[str, str]:
+    def issue_token(self, request: Request, response: Response) -> CSRFTokenResponse:
         origin = request.headers.get("origin")
         if origin is not None and origin not in self.allowed_origins:
             raise UntrustedOrigin()
@@ -42,4 +43,4 @@ class BrowserSecurity:
             token = token_hex(32)
             response.set_cookie(self.cookie_name, token, httponly=True, secure=self.secure, samesite="lax", path="/")
         response.headers["Cache-Control"] = "no-store"
-        return {"csrf_token": token}
+        return CSRFTokenResponse(csrf_token=token)

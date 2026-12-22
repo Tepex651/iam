@@ -1,8 +1,7 @@
 <script setup lang="ts">
     import { nextTick, onMounted, onUnmounted, ref } from 'vue'
-    import { useRoute, useRouter } from 'vue-router'
 
-    import { ApiError, getErrorMessage } from '@/api/client'
+    import { ApiError, getErrorMessage, isAccessDenied } from '@/api/client'
     import {
         createIdentityProvider,
         deleteIdentityProvider,
@@ -26,8 +25,6 @@
     import IdentityProviderForm from '@/components/IdentityProviderForm.vue'
 
     const props = defineProps<{ sessionError?: string }>()
-    const route = useRoute()
-    const router = useRouter()
 
     const pageSize = 20
     const providers = ref<IdentityProvider[]>([])
@@ -52,7 +49,6 @@
 
     let listRequest: AbortController | undefined
     let detailRequest: AbortController | undefined
-    let sessionRecovery: Promise<boolean> | undefined
     let panelTrigger: HTMLElement | null = null
     let mounted = false
 
@@ -69,22 +65,6 @@
             : provider.protocol.toUpperCase()
     }
 
-    async function withSession<T>(operation: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-        try {
-            return await operation()
-        } catch (error) {
-            if (!(error instanceof ApiError) || error.code !== 'invalid_session' || !mounted || signal?.aborted) {
-                throw error
-            }
-            sessionRecovery ??= router.replace({ path: route.path, query: route.query, force: true })
-                .then(failure => !failure && route.name === 'identity-providers' && route.meta.profile?.is_admin === true)
-                .finally(() => { sessionRecovery = undefined })
-            const recovered = await sessionRecovery
-            if (!recovered || !mounted || signal?.aborted) throw error
-            return operation()
-        }
-    }
-
     async function loadProviders(start = offset.value) {
         listRequest?.abort()
         listRequest = new AbortController()
@@ -92,19 +72,26 @@
         listLoading.value = true
         listError.value = ''
         try {
-            let page = await withSession(() => listIdentityProviders(start, pageSize, signal), signal)
+            let page = await listIdentityProviders(start, pageSize, signal)
             if (signal.aborted) return
             const lastOffset = Math.max(0, Math.ceil(page.count / pageSize) - 1) * pageSize
             if (start > lastOffset) {
                 start = lastOffset
-                page = await withSession(() => listIdentityProviders(start, pageSize, signal), signal)
+                page = await listIdentityProviders(start, pageSize, signal)
             }
             if (signal.aborted) return
             providers.value = page.data
             total.value = page.count
             offset.value = start
         } catch (error) {
-            if (!signal.aborted) listError.value = getErrorMessage(error, 'Unable to load identity providers.')
+            if (!signal.aborted) {
+                if (isAccessDenied(error)) {
+                    providers.value = []
+                    total.value = 0
+                    closePanel()
+                }
+                listError.value = getErrorMessage(error, 'Unable to load identity providers.')
+            }
         } finally {
             if (!signal.aborted) listLoading.value = false
         }
@@ -138,7 +125,7 @@
         detailRequest = new AbortController()
         const { signal } = detailRequest
         try {
-            const provider = await withSession(() => getIdentityProvider(id, signal), signal)
+            const provider = await getIdentityProvider(id, signal)
             if (signal.aborted) return
             selected.value = provider
             hasLinkedAccounts.value = provider.has_linked_accounts
@@ -146,7 +133,10 @@
                 showPanel('details')
             }
         } catch (error) {
-            if (!signal.aborted) panelError.value = getErrorMessage(error, 'Unable to load provider details.')
+            if (!signal.aborted) {
+                panel.value = 'details'
+                panelError.value = getErrorMessage(error, 'Unable to load provider details.')
+            }
         } finally {
             if (!signal.aborted) detailLoading.value = false
         }
@@ -172,12 +162,10 @@
             if (payload.protocol === ProviderProtocol.LDAP && certificate) {
                 payload.config.ca_certificate_pem = await certificate.text()
             }
-            const provider = await withSession(() => createIdentityProvider(payload))
+            const provider = await createIdentityProvider(payload)
             if (!mounted) return
-            selectedId.value = provider.id
-            selected.value = provider
             notice.value = `${provider.name} was created.`
-            showPanel('details')
+            void showDetails(provider.id)
             void loadProviders()
         } catch (error) {
             if (mounted) panelError.value = getErrorMessage(error, 'Unable to create the identity provider.')
@@ -193,11 +181,10 @@
         panelError.value = ''
         notice.value = ''
         try {
-            const updated = await withSession(() => update(provider.id))
+            const updated = await update(provider.id)
             if (!mounted) return
-            selected.value = updated
             notice.value = `${updated.name} was updated.`
-            showPanel('details')
+            void showDetails(updated.id)
             void loadProviders()
         } catch (error) {
             if (!mounted) return
@@ -238,7 +225,7 @@
         panelError.value = ''
         notice.value = ''
         try {
-            await withSession(() => deleteIdentityProvider(provider.id))
+            await deleteIdentityProvider(provider.id)
             if (!mounted) return
             notice.value = `${provider.name} was deleted.`
             providers.value = providers.value.filter(item => item.id !== provider.id)
@@ -271,7 +258,7 @@
     <AdminPageHeading title="Identity providers">
       <template #actions>
         <button
-          v-if="!sessionError"
+          v-if="!sessionError && !listError && !listLoading"
           ref="newProviderButton"
           class="button button--primary"
           type="button"
@@ -346,7 +333,7 @@
           </template>
         </AdminTable>
 
-        <section v-if="panel" class="admin-panel provider-panel" aria-labelledby="provider-panel-title">
+        <section v-if="panel && !listError" class="admin-panel provider-panel" aria-labelledby="provider-panel-title">
           <header class="panel-header">
             <h2 id="provider-panel-title" ref="panelTitle" tabindex="-1">
               <template v-if="panel === 'create'">New provider</template>
