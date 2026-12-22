@@ -1,24 +1,43 @@
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 
 from app.db.models.role import Role
 from app.repository.base import BaseRepository
+from app.repository.role_permission import RolePermissionRepository
 
 
 class RoleRepository(BaseRepository[Role]):
     model = Role
 
-    async def create_role(self, *, name: str, description: str | None = None) -> Role | None:
+    async def create_role(self, *, name: str, description: str | None, permission_ids: set[int]) -> Role | None:
         stmt = insert(Role).values(name=name, description=description)
         stmt = stmt.on_conflict_do_nothing(index_elements=["name"])
-        stmt = stmt.returning(Role)
+        role_id = await self.session.scalar(stmt.returning(Role.id))
+        if role_id is None:
+            return None
+        await RolePermissionRepository(self.session).grant_many(role_id, permission_ids)
+        return await self.session.get(Role, role_id)
 
-        result = await self.session.execute(stmt)
+    async def update_role(
+        self, role_id: int, *, name: str, description: str | None, permission_ids: set[int]
+    ) -> Role | None:
+        stmt = update(Role).where(Role.id == role_id).values(name=name, description=description).returning(Role.id)
+        try:
+            updated_id = await self.session.scalar(stmt)
+        except IntegrityError as error:
+            if getattr(error.orig, "sqlstate", None) != "23505":
+                raise
+            return None
+        if updated_id is None:
+            return None
 
-        return result.scalar_one_or_none()
+        role_permissions = RolePermissionRepository(self.session)
+        await role_permissions.revoke_all_from_role(updated_id)
+        await role_permissions.grant_many(updated_id, permission_ids)
+        return await self.session.get(Role, updated_id, populate_existing=True)
 
     async def list_roles(
         self, *, limit: int, offset: int, sort_by: str, sort_order: str, search: str | None = None
@@ -43,12 +62,3 @@ class RoleRepository(BaseRepository[Role]):
         result = await self.session.execute(stmt)
 
         return result.scalar_one_or_none()
-
-    async def flush_update(self) -> bool:
-        try:
-            await self.session.flush()
-        except IntegrityError as error:
-            if getattr(error.orig, "sqlstate", None) != "23505":
-                raise
-            return False
-        return True

@@ -93,10 +93,12 @@ class IdentityService:
                 raise IdentityProviderSecretRequired()
             encrypted_secret = self.encryption.encrypt(secret.get_secret_value()) if secret is not None else None
 
-        provider.name = changes.get("name", provider.name)
-        provider.enabled = changes.get("enabled", provider.enabled)
-        provider.encrypted_secret = encrypted_secret
-        return provider
+        return await self.provider_repository.update(
+            provider_id,
+            name=changes.get("name", provider.name),
+            enabled=changes.get("enabled", provider.enabled),
+            encrypted_secret=encrypted_secret,
+        )
 
     async def replace_provider_config(
         self, provider_id: str, config: LDAPConfig | OIDCConfig | SAMLConfig
@@ -112,8 +114,9 @@ class IdentityService:
                 "The full configuration cannot be replaced while this provider has linked accounts."
             )
 
-        provider.config = config.model_dump(mode="json", exclude_none=True)
-        return provider
+        return await self.provider_repository.update(
+            provider_id, config=config.model_dump(mode="json", exclude_none=True)
+        )
 
     async def patch_ldap_config(self, provider_id: str, changes: LDAPConfigPatch) -> IdentityProvider:
         provider = await self.provider_repository.get_by_id(provider_id, for_update=True)
@@ -128,8 +131,9 @@ class IdentityService:
             config = LDAPConfig.model_validate(provider.config | changes)
         except ValidationError as error:
             raise InvalidIdentityProviderConfiguration(error.errors(include_input=False)[0]["msg"]) from None
-        provider.config = config.model_dump(mode="json", exclude_none=True)
-        return provider
+        return await self.provider_repository.update(
+            provider_id, config=config.model_dump(mode="json", exclude_none=True)
+        )
 
     async def delete_provider(self, provider_id: str) -> None:
         provider = await self.provider_repository.get_by_id(provider_id, for_update=True)

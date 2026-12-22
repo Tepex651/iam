@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.orm import defer
 
 from app.db.models.application import Application
@@ -31,14 +31,14 @@ class ApplicationRepository(BaseRepository[Application]):
             .options(defer(Application.secret_hash, raiseload=True))
         )
         if for_update:
-            statement = statement.with_for_update()
+            statement = statement.with_for_update().execution_options(populate_existing=True)
         return await self.session.scalar(statement)
 
     async def create_registration(self, *, name: str, enabled: bool, secret_hash: bytes) -> Application:
-        application = Application(name=name, enabled=enabled, secret_hash=secret_hash)
-        self.session.add(application)
-        await self.session.flush()
-        return application
+        statement = (
+            insert(Application).values(name=name, enabled=enabled, secret_hash=secret_hash).returning(Application)
+        )
+        return (await self.session.execute(statement)).scalar_one()
 
     async def update_registration(
         self, client_id: UUID, *, name: str | None, enabled: bool | None
@@ -46,14 +46,24 @@ class ApplicationRepository(BaseRepository[Application]):
         application = await self.get_registration(client_id, for_update=True)
         if application is None:
             return None
-        if name is not None:
-            application.name = name
-        if enabled is not None:
-            application.enabled = enabled
-        if self.session.is_modified(application):
-            await self.session.flush()
-            await self.session.refresh(application, attribute_names=["updated_at"])
-        return application
+
+        changes: dict[str, str | bool] = {}
+        if name is not None and name != application.name:
+            changes["name"] = name
+        if enabled is not None and enabled != application.enabled:
+            changes["enabled"] = enabled
+        if not changes:
+            return application
+
+        statement = (
+            update(Application)
+            .where(Application.id == client_id)
+            .values(**changes)
+            .returning(Application)
+            .options(defer(Application.secret_hash, raiseload=True))
+            .execution_options(populate_existing=True)
+        )
+        return await self.session.scalar(statement)
 
     async def rotate_secret(self, client_id: UUID, *, secret_hash: bytes) -> datetime | None:
         statement = (

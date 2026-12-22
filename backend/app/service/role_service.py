@@ -1,7 +1,6 @@
 from collections.abc import Sequence
 
 from app.constants import Roles
-from app.db.models.permission import Permission
 from app.db.models.role import Role
 from app.exceptions.access_management import (
     ManagedRoleNotFound,
@@ -18,13 +17,13 @@ class RoleService:
         self.role_repository = role_repository
         self.permission_service = permission_service
 
-    async def _resolve_permissions(self, codes: set[str]) -> set[Permission]:
+    async def _resolve_permission_ids(self, codes: set[str]) -> set[int]:
         if not codes:
             return set()
         permissions = await self.permission_service.list_by_codes(codes)
         if missing := codes.difference(permission.code for permission in permissions):
             raise UnknownRolePermissions(f"Unknown permissions: {', '.join(sorted(missing))}")
-        return set(permissions)
+        return {permission.id for permission in permissions}
 
     async def get(self, role_id: int, *, for_update: bool = False) -> Role:
         role = await self.role_repository.get_by_id(role_id, for_update=for_update)
@@ -35,14 +34,14 @@ class RoleService:
     async def create(self, name: str, description: str | None, permission_codes: set[str]) -> Role:
         if name in Roles:
             raise RoleAlreadyExists()
-        permissions = await self._resolve_permissions(permission_codes)
-        created = await self.role_repository.create_role(name=name, description=description)
+        permission_ids = await self._resolve_permission_ids(permission_codes)
+        created = await self.role_repository.create_role(
+            name=name, description=description, permission_ids=permission_ids
+        )
         if created is None:
             raise RoleAlreadyExists()
 
-        role = await self.get(created.id)
-        role.permissions = permissions
-        return role
+        return created
 
     async def update(self, role_id: int, name: str, description: str | None, permission_codes: set[str]) -> Role:
         role = await self.get(role_id, for_update=True)
@@ -52,12 +51,13 @@ class RoleService:
         if name in Roles:
             raise RoleAlreadyExists()
 
-        role.permissions = await self._resolve_permissions(permission_codes)
-        role.name = name
-        role.description = description
-        if not await self.role_repository.flush_update():
+        permission_ids = await self._resolve_permission_ids(permission_codes)
+        updated = await self.role_repository.update_role(
+            role_id, name=name, description=description, permission_ids=permission_ids
+        )
+        if updated is None:
             raise RoleAlreadyExists()
-        return role
+        return updated
 
     async def get_roles(
         self, limit: int, offset: int, sort_by: str, sort_order: str, *, search: str | None = None

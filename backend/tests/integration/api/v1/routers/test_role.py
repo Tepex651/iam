@@ -65,11 +65,16 @@ async def test_admin_manages_role_and_its_permissions(api_client, account_factor
     assert invalid.status_code == 422, invalid.text
     assert (await api_client.get(role_url)).json() == role
 
-    updated = await api_client.put(role_url, json={"name": f"{name} updated", "description": "", "permissions": []})
+    updated = await api_client.put(role_url, json={"name": f"{name} updated", "description": "", "permissions": [run]})
     assert updated.status_code == 200, updated.text
     assert (await api_client.get(role_url)).json() == updated.json()
-    assert updated.json()["permissions"] == []
+    assert updated.json()["permissions"] == [run]
     assert updated.json()["description"] == ""
+
+    cleared = await api_client.put(role_url, json={"name": f"{name} updated", "description": "", "permissions": []})
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["permissions"] == []
+    assert (await api_client.get(role_url)).json() == cleared.json()
 
 
 async def test_access_management_requires_admin_and_protects_built_in_roles(

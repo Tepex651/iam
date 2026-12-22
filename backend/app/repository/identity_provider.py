@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from app.containers.enums import ProviderProtocol
@@ -38,6 +38,16 @@ class IdentityProviderRepository(BaseRepository[IdentityProvider]):
         return await self.session.get(
             IdentityProvider, provider_id, with_for_update=for_update, populate_existing=for_update
         )
+
+    async def update(self, provider_id: str, **values: object) -> IdentityProvider:
+        stmt = (
+            update(IdentityProvider)
+            .where(IdentityProvider.id == provider_id)
+            .values(**values)
+            .returning(IdentityProvider)
+            .execution_options(populate_existing=True)
+        )
+        return (await self.session.execute(stmt)).scalar_one()
 
     async def get_enabled_by_protocols(self, protocols: Sequence[ProviderProtocol]) -> Sequence[IdentityProvider]:
         stmt = (

@@ -6,6 +6,13 @@ from app.repository.base import BaseRepository
 
 
 class RolePermissionRepository(BaseRepository):
+    async def grant_many(self, role_id: int, permission_ids: set[int]) -> None:
+        if permission_ids:
+            await self.session.execute(
+                insert(role_permissions),
+                [{"role_id": role_id, "permission_id": permission_id} for permission_id in sorted(permission_ids)],
+            )
+
     async def grant(
         self,
         role_id: int,
