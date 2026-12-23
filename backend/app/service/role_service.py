@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from app.constants import Roles
+from app.constants import PROJECT_VIEWER, Roles, RoleScope
 from app.db.models.role import Role
 from app.exceptions.access_management import (
     ManagedRoleNotFound,
@@ -45,7 +45,7 @@ class RoleService:
 
     async def update(self, role_id: int, name: str, description: str | None, permission_codes: set[str]) -> Role:
         role = await self.get(role_id, for_update=True)
-        if role.name in Roles:
+        if role.name in Roles or (role.scope == RoleScope.PROJECT and role.name == PROJECT_VIEWER):
             raise SystemRoleReadOnly("Built-in roles are read-only.")
 
         if name in Roles:

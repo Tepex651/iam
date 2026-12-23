@@ -17,6 +17,10 @@ class RoleScope(StrEnum):
     PROJECT = "project"
 
 
+PROJECT_VIEWER = "viewer"
+PROJECT_READ = "project:read"
+
+
 class Resources(StrEnum):
     USER = "user"
     ROLE = "role"

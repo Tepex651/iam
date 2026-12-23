@@ -17,6 +17,7 @@ from app.repository.identity_provider import IdentityProviderRepository
 from app.repository.mfa.user_mfa import UserMFARepository
 from app.repository.organization import OrganizationRepository
 from app.repository.permission import PermissionRepository
+from app.repository.project import ProjectRepository
 from app.repository.role import RoleRepository
 from app.repository.role_assignment import RoleAssignmentRepository
 from app.repository.token import TokenRepository
@@ -33,6 +34,7 @@ from app.service.mfa.methods import TotpMethod
 from app.service.mfa.service import MFAService
 from app.service.organization_service import OrganizationService
 from app.service.permission_service import PermissionService
+from app.service.project_service import ProjectService
 from app.service.role_service import RoleService
 from app.service.token_service import TokenService
 from app.service.user_service import UserService
@@ -206,3 +208,7 @@ def get_organization_service(db_session: DBSessionDep) -> OrganizationService:
     return OrganizationService(
         OrganizationRepository(db_session), RoleRepository(db_session), RoleAssignmentRepository(db_session)
     )
+
+
+def get_project_service(db_session: DBSessionDep) -> ProjectService:
+    return ProjectService(ProjectRepository(db_session))

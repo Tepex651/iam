@@ -23,6 +23,7 @@ from app.api.v1.routers.identity_provider import router as identity_provider_rou
 from app.api.v1.routers.me import create_me_router
 from app.api.v1.routers.organization import router as organization_router
 from app.api.v1.routers.permission import router as permission_router
+from app.api.v1.routers.project import router as project_router
 from app.api.v1.routers.role import router as role_router
 from app.api.v1.routers.user import router as user_router
 from app.bootstrap import bootstrap_app
@@ -103,6 +104,7 @@ def _setup_routers(app: FastAPI, session_cookies: SessionCookies, browser_securi
     api_router.include_router(permission_router)
     api_router.include_router(role_router)
     api_router.include_router(organization_router)
+    api_router.include_router(project_router)
     api_router.include_router(application_router)
 
     app.include_router(api_router)
