@@ -6,6 +6,7 @@ from sqlalchemy import delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.api.dependencies.auth import require_permission
+from app.constants import RoleScope
 from app.constants import Roles
 from app.db.models.application import Application
 from app.db.models.permission import Permission
@@ -104,7 +105,7 @@ async def test_revoked_permission_is_denied_on_next_request_with_same_token(
 ):
     account = await account_factory()
     async with session_factory.begin() as session:
-        role = Role(name=f"test-application-reader-{uuid4().hex[:12]}")
+        role = Role(name=f"test-application-reader-{uuid4().hex[:12]}", scope=RoleScope.PLATFORM)
         session.add(role)
         await session.flush()
         role_id = role.id

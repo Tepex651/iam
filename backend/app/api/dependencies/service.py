@@ -15,8 +15,10 @@ from app.repository.challenge import ChallengeRepository
 from app.repository.external_identity import ExternalIdentityRepository
 from app.repository.identity_provider import IdentityProviderRepository
 from app.repository.mfa.user_mfa import UserMFARepository
+from app.repository.organization import OrganizationRepository
 from app.repository.permission import PermissionRepository
 from app.repository.role import RoleRepository
+from app.repository.role_assignment import RoleAssignmentRepository
 from app.repository.token import TokenRepository
 from app.repository.user import UserRepository
 from app.security.hasher import AsyncSecureHasher
@@ -29,6 +31,7 @@ from app.service.iam_service import IAMService
 from app.service.identity_service import IdentityService
 from app.service.mfa.methods import TotpMethod
 from app.service.mfa.service import MFAService
+from app.service.organization_service import OrganizationService
 from app.service.permission_service import PermissionService
 from app.service.role_service import RoleService
 from app.service.token_service import TokenService
@@ -197,3 +200,9 @@ def get_permission_service(db_session: DBSessionDep) -> PermissionService:
 
 def get_application_service(db_session: DBSessionDep) -> ApplicationService:
     return ApplicationService(ApplicationRepository(db_session))
+
+
+def get_organization_service(db_session: DBSessionDep) -> OrganizationService:
+    return OrganizationService(
+        OrganizationRepository(db_session), RoleRepository(db_session), RoleAssignmentRepository(db_session)
+    )

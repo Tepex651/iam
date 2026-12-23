@@ -5,7 +5,7 @@ from uuid import UUID
 import structlog
 from pydantic import SecretStr
 
-from app.constants import Roles
+from app.constants import Roles, RoleScope
 from app.containers.user import CreateUserData
 from app.db.models.user import User
 from app.exceptions.auth import AccountDisabled, InvalidCredentials
@@ -61,7 +61,7 @@ class UserService:
         return user
 
     async def create_user(self, user_data: CreateUserData) -> User:
-        if not (user_role := await self.role_repository.get_by_name(user_data.role.value)):
+        if not (user_role := await self.role_repository.get_by_name(user_data.role.value, scope=RoleScope.PLATFORM)):
             self.logger.warning("Role not found", username=user_data.username, role_name=user_data.role.value)
             raise RoleNotFound()
 
@@ -113,10 +113,10 @@ class UserService:
         )
 
     async def list_assignable_roles(self) -> Sequence[str]:
-        return await self.role_repository.list_existing_names(list(Roles))
+        return await self.role_repository.list_existing_names(list(Roles), scope=RoleScope.PLATFORM)
 
     async def assign_role(self, user_id: UUID, role_name: Roles) -> None:
-        if not (new_role := await self.role_repository.get_by_name(name=role_name.value)):
+        if not (new_role := await self.role_repository.get_by_name(name=role_name.value, scope=RoleScope.PLATFORM)):
             self.logger.warning("Role not found", user_id=user_id, role_name=role_name)
             raise RoleNotFound()
 

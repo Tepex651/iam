@@ -2,8 +2,11 @@ from .application import Application as Application
 from .challenge import Challenge as Challenge
 from .external_identity import ExternalIdentity as ExternalIdentity
 from .identity_provider import IdentityProvider as IdentityProvider
+from .organization import Organization as Organization
 from .permission import Permission as Permission
+from .project import Project as Project
 from .role import Role as Role
+from .role_assignment import RoleAssignment as RoleAssignment
 from .token import Token as Token
 from .user import User as User
 from .user_mfa import UserMFA as UserMFA

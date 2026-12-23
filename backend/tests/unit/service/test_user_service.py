@@ -1,7 +1,7 @@
 from uuid import uuid4
 from pydantic import SecretStr
 import pytest
-from app.constants import Roles
+from app.constants import Roles, RoleScope
 from app.containers.user import CreateUserData
 from app.db.models.role import Role
 from app.db.models.user import User
@@ -140,6 +140,7 @@ async def test_create_user_success(
     email = "test@test.com"
     role_name = expected_role.value
     role = Role(
+        scope=RoleScope.PLATFORM,
         id=1,
         name=role_name,
     )
@@ -157,7 +158,7 @@ async def test_create_user_success(
     hasher.hash.side_effect = lambda pwd: f"hashed_{pwd}"
     created_user = await user_service.create_user(CreateUserData(username, email, SecretStr(password), **role_kwargs))
 
-    role_repository.get_by_name.assert_awaited_once_with(role_name)
+    role_repository.get_by_name.assert_awaited_once_with(role_name, scope=RoleScope.PLATFORM)
     hasher.hash.assert_awaited_once_with(password)
     user_repository.insert.assert_awaited_once_with(
         username=username,
@@ -187,6 +188,7 @@ async def test_create_user_raises_if_email_already_exists(
     role_repository,
 ):
     role = Role(
+        scope=RoleScope.PLATFORM,
         id=1,
         name=Roles.USER.value,
     )
@@ -273,6 +275,7 @@ async def test_assign_role_success(
     user_id = uuid4()
 
     role = Role(
+        scope=RoleScope.PLATFORM,
         id=1,
         name="admin",
     )
@@ -295,6 +298,7 @@ async def test_assign_role_success(
 
     role_repository.get_by_name.assert_awaited_once_with(
         name=Roles.ADMIN.value,
+        scope=RoleScope.PLATFORM,
     )
 
     user_repository.update_role.assert_awaited_once_with(
@@ -325,7 +329,7 @@ async def test_assign_role_raises_if_update_failed(
     role_repository,
     user_repository,
 ):
-    role = Role(id=uuid4(), name="admin")
+    role = Role(id=uuid4(), name="admin", scope=RoleScope.PLATFORM)
     role_repository.get_by_name.return_value = role
     user_repository.update_role.return_value = False
 

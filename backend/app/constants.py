@@ -11,6 +11,12 @@ class Roles(StrEnum):
     USER = "user"
 
 
+class RoleScope(StrEnum):
+    PLATFORM = "platform"
+    ORGANIZATION = "organization"
+    PROJECT = "project"
+
+
 class Resources(StrEnum):
     USER = "user"
     ROLE = "role"
